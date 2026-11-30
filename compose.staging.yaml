@@ -9,6 +9,8 @@ services:
     image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}:${IMAGE_TAG:-latest}
     command: ["uv", "run", "--no-sync", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
     env_file: .env.staging
+    environment:
+      METRICS_ENABLED: "true"
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       migrate:
@@ -24,6 +26,10 @@ services:
     image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}:${IMAGE_TAG:-latest}
     command: ["uv", "run", "--no-sync", "python", "worker.py"]
     env_file: .env.staging
+    environment:
+      METRICS_ENABLED: "true"
+    expose:
+      - "9101"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -33,3 +39,37 @@ services:
     image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}-frontend:${IMAGE_TAG:-latest}
     ports: ["127.0.0.1:3000:3000"]
     restart: unless-stopped
+
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}
+    profiles: [monitoring]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./ops/prometheus:/etc/prometheus:ro
+      - buyora-prometheus:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on:
+      - api
+      - worker
+
+  grafana:
+    image: ${GRAFANA_IMAGE:-grafana/grafana:12.1.0}
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-buyora-local-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - buyora-grafana:/var/lib/grafana
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3002:3000"]
+    depends_on:
+      - prometheus
+
+volumes:
+  buyora-prometheus:
+  buyora-grafana:

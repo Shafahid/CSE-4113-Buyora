@@ -53,7 +53,7 @@ jobs:
           host: ${{ vars.STAGING_HOST }}
           username: ${{ vars.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
-          source: compose.staging.yaml
+          source: compose.staging.yaml,ops/prometheus,ops/grafana
           target: ${{ vars.STAGING_PATH }}
       - name: Pull, migrate, and restart staging
         uses: appleboy/ssh-action@v1.2.0
@@ -63,18 +63,27 @@ jobs:
           IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
           IMAGE_TAG: ${{ github.sha }}
           STAGING_PATH: ${{ vars.STAGING_PATH }}
+          STAGING_MONITORING_ENABLED: ${{ vars.STAGING_MONITORING_ENABLED }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
         with:
           host: ${{ vars.STAGING_HOST }}
           username: ${{ vars.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
-          envs: GHCR_TOKEN,GHCR_USER,IMAGE_PREFIX,IMAGE_TAG,STAGING_PATH
+          envs: GHCR_TOKEN,GHCR_USER,IMAGE_PREFIX,IMAGE_TAG,STAGING_PATH,STAGING_MONITORING_ENABLED,GRAFANA_ADMIN_PASSWORD
           script: |
             set -eu
             cd "$STAGING_PATH"
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export IMAGE_PREFIX IMAGE_TAG
-            docker compose -f compose.staging.yaml pull
-            docker compose -f compose.staging.yaml run --rm migrate
-            docker compose -f compose.staging.yaml up -d --remove-orphans
+            if [ "${STAGING_MONITORING_ENABLED:-false}" = "true" ]; then
+              [ -n "${GRAFANA_ADMIN_PASSWORD:-}" ] || { echo "GRAFANA_ADMIN_PASSWORD is required when monitoring is enabled" >&2; exit 1; }
+              export GRAFANA_ADMIN_PASSWORD
+              COMPOSE_PROFILE="--profile monitoring"
+            else
+              COMPOSE_PROFILE=""
+            fi
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml pull
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml run --rm migrate
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml up -d --remove-orphans
             docker image prune -f
             docker logout ghcr.io

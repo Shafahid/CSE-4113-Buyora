@@ -21,6 +21,11 @@ from app.api.routes.simulations import router as simulations_router
 from app.core.config import Settings
 from app.db.session import create_db_engine
 from app.services.ai.jobs import worker_loop as optional_worker_loop
+from app.services.observability import (
+    configure_logging,
+    instrument_http,
+    metrics_response,
+)
 from app.services.simulation_worker import worker_loop
 
 
@@ -30,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        configure_logging()
         engine = create_db_engine(settings)
         application.state.session_factory = sessionmaker(
             bind=engine, expire_on_commit=False
@@ -61,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application = FastAPI(title="Buyora API", version="0.1.0", lifespan=lifespan)
     application.state.settings = settings
+    instrument_http(application)
     application.include_router(auth_router)
     application.include_router(competitor_evidence_router)
     application.include_router(products_router)
@@ -80,6 +87,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=["Retry-After"],
     )
     application.include_router(api_router)
+
+    @application.get("/metrics", include_in_schema=False)
+    def metrics():
+        if not settings.metrics_enabled:
+            from fastapi import HTTPException
+
+            raise HTTPException(status_code=404, detail="Not found")
+        return metrics_response()
 
     original_openapi = application.openapi
 

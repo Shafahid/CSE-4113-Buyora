@@ -1,0 +1,55 @@
+{
+  "uid": "buyora-ab4",
+  "title": "Buyora Staging Operations",
+  "tags": ["buyora", "staging"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API requests per second",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "sum by (status) (rate(buyora_http_requests_total[5m]))", "legendFormat": "{{status}}", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Worker queue depth",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "sum by (queue, status) (buyora_queue_jobs)", "legendFormat": "{{queue}} / {{status}}", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "AI call p95 latency",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le, workflow) (rate(buyora_ai_call_duration_seconds_bucket[5m])))", "legendFormat": "{{workflow}}", "refId": "A"}]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "AI calls by outcome",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{"expr": "sum by (workflow, outcome) (increase(buyora_ai_calls_total[1h]))", "legendFormat": "{{workflow}} / {{outcome}}", "refId": "A"}]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Operational warnings and export failures (1h)",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
+      "targets": [
+        {"expr": "sum(increase(buyora_optional_ai_failures_total[1h]))", "legendFormat": "AI failures", "refId": "A"},
+        {"expr": "sum(increase(buyora_stale_competitor_evidence_warnings_total[1h]))", "legendFormat": "Stale competitor evidence", "refId": "B"},
+        {"expr": "sum(increase(buyora_pdf_exports_total{outcome=\"failed\"}[1h]))", "legendFormat": "PDF failures", "refId": "C"}
+      ]
+    }
+  ],
+  "templating": {"list": []},
+  "time": {"from": "now-6h", "to": "now"},
+  "timepicker": {},
+  "annotations": {"list": []},
+  "links": []
+}

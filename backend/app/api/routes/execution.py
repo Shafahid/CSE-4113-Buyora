@@ -33,6 +33,7 @@ from app.schemas.execution import (
     RunResponse,
     SimulationOptions,
 )
+from app.services.observability import record_pdf_export
 from app.services.persona_catalog import profiles
 from app.services.persona_jobs import (
     adaptation_response,
@@ -249,7 +250,15 @@ def download_report_pdf(report_id: UUID, user: CurrentUser, db: DbSession):
     try:
         content = render_report_pdf(advanced_analytics(run))
     except Exception:
+        import logging
+
+        record_pdf_export("failed")
+        logging.getLogger(__name__).error(
+            "report_pdf_export_failed",
+            extra={"event_fields": {"event": "report_pdf_export_failed"}},
+        )
         raise HTTPException(500, "Report PDF could not be generated") from None
+    record_pdf_export("success")
     return BinaryResponse(
         content=content,
         media_type="application/pdf",

@@ -1,0 +1,58 @@
+groups:
+  - name: buyora-staging
+    rules:
+      - alert: BuyoraApiMetricsUnavailable
+        expr: up{job="buyora-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Buyora API metrics endpoint is unavailable
+
+      - alert: BuyoraWorkerMetricsUnavailable
+        expr: up{job="buyora-worker"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Buyora worker metrics endpoint is unavailable
+
+      - alert: BuyoraQueuedWorkNotProgressing
+        expr: sum(buyora_queue_jobs{status="queued"}) > 0 and sum(buyora_queue_jobs{status="running"}) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Buyora has queued work but no running jobs
+
+      - alert: BuyoraOptionalAiFailures
+        expr: sum(increase(buyora_optional_ai_failures_total[10m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Optional AI jobs have failed in the last 10 minutes
+
+      - alert: BuyoraWorkerLoopFailures
+        expr: sum(increase(buyora_worker_loop_failures_total[10m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: A Buyora worker queue loop reported an operational failure
+
+      - alert: BuyoraPdfExportFailures
+        expr: sum(increase(buyora_pdf_exports_total{outcome="failed"}[10m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: PDF report exports have failed in the last 10 minutes
+
+      - alert: BuyoraStaleCompetitorEvidence
+        expr: sum(increase(buyora_stale_competitor_evidence_warnings_total[1h])) > 0
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: Market analysis saw stale or future-dated competitor evidence

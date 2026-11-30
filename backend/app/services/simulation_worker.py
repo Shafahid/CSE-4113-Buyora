@@ -22,6 +22,7 @@ from app.services.llm import (
     model_identity,
     persona_token_reservation,
 )
+from app.services.observability import record_ai_call, record_worker_loop_failure
 from app.services.simulation_runs import build_report, evaluations, now
 from app.services.trust_scoring import deterministic_evaluation, evaluation_metadata
 
@@ -389,6 +390,18 @@ async def execute_run(factory, settings, run_id, token, evaluator=None):
             ):
                 output = deterministic_evaluation(inputs, profile, error)
                 metadata = {**metadata, **evaluation_metadata("fallback")}
+            record_ai_call(
+                "simulation",
+                "failed"
+                if output is None
+                else "fallback"
+                if metadata.get("evaluation_source") == "fallback"
+                else "success",
+                latency_ms=metadata.get("latency_ms"),
+                input_tokens=metadata.get("input_tokens"),
+                output_tokens=metadata.get("output_tokens"),
+                cost_usd=metadata.get("cost_usd"),
+            )
             await asyncio.to_thread(
                 save_attempt,
                 factory,
@@ -467,6 +480,7 @@ async def worker_loop(factory, settings):
                     await asyncio.to_thread(expire_lease, factory, *job)
             # No provider exceptions, SQL parameters, inputs or secrets in logs.
             hint = worker_failure_hint(error)
+            record_worker_loop_failure("simulation")
             failure = (type(error).__name__, stage, hint)
             if warned != failure:
                 # Some server/test logging configurations disable existing
@@ -477,6 +491,14 @@ async def worker_loop(factory, settings):
                     type(error).__name__,
                     stage,
                     hint,
+                    extra={
+                        "event_fields": {
+                            "event": "simulation_worker_unavailable",
+                            "exception_type": type(error).__name__,
+                            "stage": stage,
+                            "hint": hint,
+                        }
+                    },
                 )
                 warned = failure
             await asyncio.sleep(retry_delay)

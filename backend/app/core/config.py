@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     phase2_ai_enabled: bool = True
     token_bd_vision_model: str | None = None
     market_evidence_max_age_days: int = Field(default=90, ge=1, le=365)
+    metrics_enabled: bool = False
+    worker_metrics_host: str = "0.0.0.0"
+    worker_metrics_port: int = Field(default=9101, ge=1024, le=65535)
 
     @model_validator(mode="after")
     def validate_cookie(self):

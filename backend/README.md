@@ -81,7 +81,35 @@ The job migrates before restarting services. No live host, account, DNS, TLS or
 staging credentials are provisioned by this repository change.
 
 For local cleanup use `docker compose --env-file .env.compose down`; add `-v`
-only if you intend to erase the local PostgreSQL volume.
+only if you intend to erase the local PostgreSQL or monitoring volumes.
+
+### Monitoring and recovery (AB4)
+
+The API provides process liveness/readiness endpoints and an opt-in
+Prometheus-compatible `/metrics` endpoint (`METRICS_ENABLED=true`). Local
+Compose enables metrics and exposes the worker scrape endpoint only on the
+private Compose network. Start the optional Prometheus/Grafana dashboard with:
+
+```powershell
+docker compose --env-file .env.compose --profile monitoring up --build
+```
+
+Grafana is at `http://127.0.0.1:3002` and Prometheus at
+`http://127.0.0.1:9090`; configure a unique `GRAFANA_ADMIN_PASSWORD` in the
+ignored `.env.compose`. Prometheus tracks route request rate/latency, durable
+queue depth, worker failures, AI outcome/token/latency and provider-reported
+cost, stale competitor evidence, optional AI failures and PDF export errors.
+Metrics use bounded labels and contain no seller/job IDs or request data. Keep
+`/metrics` private: staging reverse proxies must deny public requests to it.
+The JSON stdout logs omit request bodies, query strings and exception contents.
+
+The local and staging dashboard setup, alert rules, failed-AI/retry/export
+checks, database backup/restore drill, migration guidance and image rollback
+steps are documented in [AB4 operations](docs/operations-ab4.md). The staging
+workflow can copy and start monitoring when `STAGING_MONITORING_ENABLED=true`;
+that requires a protected `GRAFANA_ADMIN_PASSWORD` GitHub Environment secret.
+Actual staging URL, test-account and backup/restore verification still require
+the team's provisioned host and database.
 
 Create the application schema before using database-backed features:
 
@@ -532,16 +560,15 @@ Databases already at `0011` need only the updated backend code and a restart.
 | **Sumaiya Rahman Soma** | [@srs4929](https://github.com/srs4929) | Core database/authentication, ownership, products, images, posts, versions and foundational migrations |
 | **Chowdhury Shafahid Rahman** | [@Shafahid](https://github.com/Shafahid) | Typed frontend integration, API workflow verification and user-facing error/progress handling |
 | **H. M. Mehedi Hasan** | [@Mehedi26696](https://github.com/Mehedi26696) | Persona/AI services, trust scoring, evaluator validation, fallback, recommendations and revision logic |
-| **Abu Bakar** | [@abs-Futy7](https://github.com/abs-Futy7) | Durable simulation/report backend, worker orchestration, retries/recovery, progress, safeguards, report APIs/comparison and B1–B4 integration verification |
+| **Abu Bakar** | [@abs-Futy7](https://github.com/abs-Futy7) | Durable simulation/report backend, worker orchestration, retries/recovery, progress, safeguards, report APIs/comparison, metrics/logging, Grafana/Prometheus monitoring and operational runbooks |
 
 ## Remaining backend work
 
-1. Add advanced analytics, segmentation, trust analysis, purchase-intention
-   analysis and richer historical comparisons.
-2. Broaden verified vision-provider coverage beyond the pinned Gemini model.
-3. Add sourced external market research if the project scope later requires it.
-4. Add Docker, GitHub Actions CI/CD, cloud deployment, monitoring, backups and
-   production cost/security controls.
+1. Broaden verified vision-provider coverage beyond the pinned Gemini model.
+2. Add sourced external market research if the project scope later requires it.
+3. Complete staging-host verification, backup/restore drills and production
+   cost/security controls; local monitoring, alerts and recovery guidance are in
+   place.
 
 See the [root Phase 1 README](../README.md) for the complete product overview,
 team responsibilities and roadmap.

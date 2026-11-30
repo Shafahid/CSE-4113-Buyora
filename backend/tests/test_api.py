@@ -91,6 +91,23 @@ def test_readiness_failure_is_503_without_connection_details(application) -> Non
     assert "private-host" not in response.text
 
 
+def test_prometheus_metrics_endpoint_is_opt_in_and_scrapable(settings):
+    settings.metrics_enabled = False
+    app = create_app(settings)
+    with TestClient(app) as client:
+        assert client.get("/metrics").status_code == 404
+
+    settings.metrics_enabled = True
+    app = create_app(settings)
+    with TestClient(app) as client:
+        assert client.get("/").status_code == 200
+        metrics = client.get("/metrics")
+        assert metrics.status_code == 200
+        assert "text/plain" in metrics.headers["content-type"]
+        assert "buyora_http_requests_total" in metrics.text
+        assert "/metrics" not in client.get("/openapi.json").json()["paths"]
+
+
 @pytest.mark.parametrize(
     ("commit", "fail", "expected_status", "expected_count"),
     [(False, False, 200, 0), (True, False, 200, 1), (False, True, 409, 0)],

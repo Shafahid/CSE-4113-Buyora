@@ -34,6 +34,7 @@ services:
       SESSION_COOKIE_SECURE: "false"
       SESSION_COOKIE_SAMESITE: lax
       SIMULATION_WORKER_ENABLED: "false"
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
       TOKEN_BD_API_URL: ${TOKEN_BD_API_URL:-}
       TOKEN_BD_API_KEY: ${TOKEN_BD_API_KEY:-}
       TOKEN_BD_MODEL: ${TOKEN_BD_MODEL:-}
@@ -59,6 +60,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://buyora:buyora-local-only@db:5432/buyora?sslmode=disable}
       SIMULATION_WORKER_ENABLED: "false"
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
       TOKEN_BD_API_URL: ${TOKEN_BD_API_URL:-}
       TOKEN_BD_API_KEY: ${TOKEN_BD_API_KEY:-}
       TOKEN_BD_MODEL: ${TOKEN_BD_MODEL:-}
@@ -69,6 +71,40 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    expose:
+      - "9101"
+
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}
+    profiles: [monitoring]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./ops/prometheus:/etc/prometheus:ro
+      - buyora-prometheus:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - api
+      - worker
+
+  grafana:
+    image: ${GRAFANA_IMAGE:-grafana/grafana:12.1.0}
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-buyora-local-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - buyora-grafana:/var/lib/grafana
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3002:3000"
+    depends_on:
+      - prometheus
 
   frontend:
     build:
@@ -83,3 +119,5 @@ services:
 
 volumes:
   buyora-postgres:
+  buyora-prometheus:
+  buyora-grafana:

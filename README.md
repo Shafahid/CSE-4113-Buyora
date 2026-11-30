@@ -27,6 +27,7 @@ responsive Next.js workspace connected to a FastAPI backend.
 | Job processing | Durable queue, persisted stages, bounded concurrency, retry/backoff, idempotency, leases and restart recovery |
 | AI evaluation | Seven scores, comments, reasons, positives, questions, objections, evidence and score drivers |
 | Safeguards | Deterministic fallback, token/model-call budgets, retry caps, usage/latency and provider-cost metadata when available |
+| Operations | Liveness/readiness, structured JSON logs, Prometheus metrics, optional Grafana dashboards/alerts, worker queue and failure visibility |
 | Reports | Immutable snapshots, recommendations, caption revision, history, search/filter, deletion and seven-dimension comparison |
 | Frontend | Dashboard, products, posts, simulation progress, reports, history, comparison, settings and print/PDF output |
 | Verification | Backend unit/API/migration tests, frontend unit/integration tests, lint, type-check and production build |
@@ -364,8 +365,9 @@ for service details and [frontend Docker notes](frontend/README.md#docker-build-
 
 6. **Cloud deployment and DevOps**
    The local containers, CI and configurable staging workflow are in place.
-   Remaining work includes connecting the team's staging host, monitoring,
-   backup/restore drills and production release controls.
+   Local monitoring, dashboards, alerts and recovery guidance are in place;
+   remaining work includes connecting the staging host, running real
+   backup/restore drills and setting production release controls.
 
 Additional production work includes profile editing, password recovery,
 accessibility testing, deployed cookie/CORS validation, database backup drills,
