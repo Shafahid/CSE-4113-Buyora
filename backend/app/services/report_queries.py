@@ -157,4 +157,123 @@ def compare_reports(runs):
         "overall_score_difference": round(
             summaries[1]["overall_score"] - summaries[0]["overall_score"], 1
         ),
+        "simulation_label": "AI-simulated buyer perspectives; not actual customers",
+        "score_definition": (
+            "Arithmetic mean of completed persona scores (0-100); "
+            "failed evaluations excluded"
+        ),
+        "rules_versions": [run.rules_version for run in runs],
+    }
+
+
+def advanced_analytics(run):
+    """Deterministic analytics over the immutable report and input snapshots."""
+    report = run.report or {}
+    inputs = run.inputs or {}
+    reactions = report.get("reactions", [])
+    completed = [r for r in reactions if r.get("status") == "complete"]
+    valid = [
+        r
+        for r in completed
+        if isinstance(r.get("scores"), list) and len(r["scores"]) == len(DIMENSIONS)
+    ]
+    scores = [r["scores"] for r in valid]
+    distributions = {}
+    for index, dimension in enumerate(DIMENSIONS):
+        values = sorted(
+            float(s[index])
+            for s in scores
+            if isinstance(s, list) and len(s) == len(DIMENSIONS)
+        )
+        distributions[dimension] = {
+            "count": len(values),
+            "mean": round(sum(values) / len(values), 1) if values else None,
+            "median": round(
+                (values[(len(values) - 1) // 2] + values[len(values) // 2]) / 2, 1
+            )
+            if values
+            else None,
+            "min": values[0] if values else None,
+            "max": values[-1] if values else None,
+        }
+    grouped = {}
+    profiles = inputs.get("personas", [])
+    for index, reaction in enumerate(reactions):
+        if reaction.get("status") != "complete":
+            continue
+        persona = (
+            reaction.get("persona")
+            or reaction.get("profile")
+            or (profiles[index] if index < len(profiles) else {})
+        )
+        category = (
+            persona.get("category")
+            or persona.get("behavior")
+            or persona.get("role")
+            or "Uncategorized"
+        )
+        group = grouped.setdefault(
+            category, {"persona_count": 0, "scores": [[] for _ in DIMENSIONS]}
+        )
+        group["persona_count"] += 1
+        vals = reaction.get("scores")
+        if isinstance(vals, list) and len(vals) == len(DIMENSIONS):
+            for i, value in enumerate(vals):
+                group["scores"][i].append(float(value))
+    segments = [
+        {
+            "segment": key,
+            "persona_count": value["persona_count"],
+            "dimension_scores": {
+                dim: round(sum(value["scores"][i]) / len(value["scores"][i]), 1)
+                for i, dim in enumerate(DIMENSIONS)
+                if value["scores"][i]
+            },
+        }
+        for key, value in sorted(grouped.items())
+    ]
+    optional = inputs.get("optional_analyses") or {}
+    return {
+        "schema_version": "1.0",
+        "simulation_label": (
+            "AI-simulated buyer perspectives; not actual customer statistics"
+        ),
+        "report_id": run.id,
+        "title": report.get("title")
+        or inputs.get("product", {}).get("name", "Buyora report"),
+        "coverage": report.get("coverage", {}),
+        "score_definition": (
+            "0-100; arithmetic means over completed evaluations only; "
+            "failed evaluations excluded"
+        ),
+        "rules_version": run.rules_version,
+        "prompt_version": report.get("promptVersion"),
+        "model": report.get("model") or run.model,
+        "persona_count": run.expected_personas,
+        "completed_count": len(completed),
+        "failed_count": sum(r.get("status") == "failed" for r in reactions),
+        "dimension_distributions": distributions,
+        "segments": segments,
+        "trust_signals": report.get("trustSignals", []),
+        "purchase_intent": distributions.get("Purchase intent"),
+        "objection_groups": report.get("objectionGroups", []),
+        "recommendations": report.get("recommendations", []),
+        "optional_analyses": optional,
+        "created_at": utc_time(run.created_at),
+        "completed_at": utc_time(run.completed_at),
+        "product": inputs.get("product", {}),
+        "post": inputs.get("post", {}),
+        "reactions": [
+            {
+                "persona": (
+                    r.get("persona") or (profiles[i] if i < len(profiles) else {})
+                ),
+                "scores": r.get("scores"),
+                "comment": r.get("comment"),
+                "objections": r.get("objections", []),
+                "status": r.get("status"),
+            }
+            for i, r in enumerate(reactions)
+        ],
+        "reaction_total": len(reactions),
     }

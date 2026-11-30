@@ -3,6 +3,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.responses import Response as BinaryResponse
 from sqlalchemy import delete, select
 
 from app.api.routes.simulations import Csrf, CurrentUser
@@ -19,6 +20,7 @@ from app.schemas.execution import (
     PersonaAdaptRequest,
     PersonaAdaptResponse,
     PreviewResponse,
+    ReportAnalytics,
     ReportChanges,
     ReportCompareRequest,
     ReportComparison,
@@ -38,7 +40,9 @@ from app.services.persona_jobs import (
     start_adaptation,
 )
 from app.services.report_insights import revised_caption
+from app.services.report_pdf import render_report_pdf
 from app.services.report_queries import (
+    advanced_analytics,
     compare_reports,
     owned_report,
     report_history,
@@ -213,6 +217,46 @@ def compare_saved_reports(data: ReportCompareRequest, user: CurrentUser, db: DbS
 @router.get("/reports/{report_id}", response_model=RunResponse, tags=["reports"])
 def get_report(report_id: UUID, user: CurrentUser, db: DbSession):
     return response(db, owned_report(db, str(report_id), user.id))
+
+
+@router.get(
+    "/reports/{report_id}/analytics",
+    response_model=ReportAnalytics,
+    tags=["reports"],
+)
+def get_report_analytics(
+    report_id: UUID,
+    user: CurrentUser,
+    db: DbSession,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+):
+    run = owned_report(db, str(report_id), user.id)
+    result = advanced_analytics(run)
+    result["reactions"] = result["reactions"][offset : offset + limit]
+    result["reaction_pagination"] = {
+        "offset": offset,
+        "limit": limit,
+        "total": result["reaction_total"],
+    }
+    result.pop("reaction_total")
+    return result
+
+
+@router.get("/reports/{report_id}/pdf", tags=["reports"])
+def download_report_pdf(report_id: UUID, user: CurrentUser, db: DbSession):
+    run = owned_report(db, str(report_id), user.id)
+    try:
+        content = render_report_pdf(advanced_analytics(run))
+    except Exception:
+        raise HTTPException(500, "Report PDF could not be generated") from None
+    return BinaryResponse(
+        content=content,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="buyora-report-{run.id}.pdf"'
+        },
+    )
 
 
 @router.post("/simulation-runs", response_model=RunResponse, status_code=202)

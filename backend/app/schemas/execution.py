@@ -251,3 +251,42 @@ class ReportComparison(BaseModel):
     dimensions: list[DimensionComparison]
     persona_count_difference: int
     overall_score_difference: float
+    simulation_label: str
+    score_definition: str
+    rules_versions: list[str]
+
+
+class ReportDimensionDistribution(BaseModel):
+    count: int
+    mean: float | None
+    median: float | None
+    min: float | None
+    max: float | None
+
+
+class ReportAnalytics(BaseModel):
+    schema_version: Literal["1.0"]
+    simulation_label: str
+    report_id: str
+    title: str
+    coverage: dict
+    score_definition: str
+    rules_version: str
+    prompt_version: str | None
+    model: str | None
+    persona_count: int
+    completed_count: int
+    failed_count: int
+    dimension_distributions: dict[str, ReportDimensionDistribution]
+    segments: list[dict]
+    trust_signals: dict[str, dict]
+    purchase_intent: ReportDimensionDistribution | None
+    objection_groups: list[dict]
+    recommendations: list[dict]
+    optional_analyses: dict
+    created_at: datetime
+    completed_at: datetime | None
+    product: dict
+    post: dict
+    reactions: list[dict]
+    reaction_pagination: dict

@@ -1,0 +1,15 @@
+.git
+.github
+**/.env
+**/.env.*
+**/.venv
+**/node_modules
+**/.next
+**/.npm-cache
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.pyc
+**/dist
+**/coverage
+*.log
