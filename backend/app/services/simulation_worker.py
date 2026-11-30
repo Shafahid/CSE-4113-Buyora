@@ -6,7 +6,6 @@ is marked failed for explicit retry: its remote completion cannot be known safel
 
 import asyncio
 import contextlib
-import json
 import logging
 from datetime import timedelta
 from typing import TypedDict
@@ -14,9 +13,15 @@ from uuid import uuid4
 
 from sqlalchemy import or_, select
 
+from app.core.persona_diversity import normalized
 from app.models import PersonaEvaluation, Simulation, SimulationRun
-from app.schemas.execution import RULES_VERSION, Verdict
-from app.services.llm import ModelFailure, evaluate_persona, model_identity
+from app.schemas.execution import PROMPT_VERSION, RULES_VERSION, Verdict
+from app.services.llm import (
+    ModelFailure,
+    evaluate_persona,
+    model_identity,
+    persona_token_reservation,
+)
 from app.services.simulation_runs import build_report, evaluations, now
 from app.services.trust_scoring import deterministic_evaluation, evaluation_metadata
 
@@ -34,11 +39,45 @@ def worker_failure_hint(error):
         return "Database authentication failed; check DATABASE_URL credentials"
     if state == "53300":
         return "Database connection limit reached; check pooler capacity"
+    if state == "42501":
+        return (
+            "Database permission denied; check the runtime role's schema/table grants"
+        )
     message = str(original).lower()
-    if any(term in message for term in ("getaddrinfo", "could not translate host")):
+    if any(
+        term in message
+        for term in ("getaddrinfo", "could not translate host", "name resolution")
+    ):
         return "Database hostname could not be resolved; check DNS and DATABASE_URL"
+    if any(term in message for term in ("maxclients", "too many clients", "pool_size")):
+        return "Database connection limit reached; check pooler capacity"
+    if "tenant or user not found" in message:
+        return "Database pooler rejected the user; check DATABASE_URL pooler settings"
+    if "password authentication failed" in message:
+        return "Database authentication failed; check DATABASE_URL credentials"
     if "timeout" in message or "timed out" in message:
         return "Database connection timed out; check network and pooler availability"
+    if "connection refused" in message or "actively refused" in message:
+        return "Database connection refused; check host, port and server availability"
+    if (
+        getattr(error, "connection_invalidated", False)
+        or (state and (state.startswith("08") or state in {"57P01", "57P02", "57P03"}))
+        or any(
+            term in message
+            for term in (
+                "connection reset",
+                "connection is closed",
+                "connection has been closed",
+                "closed the connection",
+                "ssl connection has been closed",
+                "eof detected",
+                "ssl syscall error",
+            )
+        )
+    ):
+        return (
+            "Database connection dropped; worker will reconnect; check network/pooler"
+        )
     return "Check database connectivity and migrations"
 
 
@@ -108,6 +147,33 @@ def heartbeat(factory, run_id, token):
         return True
 
 
+def accounted_tokens(rows):
+    """Charge known usage once per attempt, reserving unknown/in-flight usage."""
+    total = 0
+    for row in rows:
+        reservations = {}
+        reported = {}
+        for event in row.history:
+            attempt = event.get("attempt", 0)
+            reservations[attempt] = max(
+                reservations.get(attempt, 0), event.get("reserved_tokens", 0)
+            )
+            usage = [event.get("input_tokens"), event.get("output_tokens")]
+            if all(type(value) is int and value >= 0 for value in usage):
+                reported[attempt] = max(reported.get(attempt, 0), sum(usage))
+            else:
+                # A partial usage report cannot release an unknown allowance.
+                reservations[attempt] = max(
+                    reservations[attempt],
+                    sum(value for value in usage if type(value) is int and value >= 0),
+                )
+        total += sum(
+            reported.get(attempt, reserved)
+            for attempt, reserved in reservations.items()
+        )
+    return total
+
+
 def prepare_attempt(factory, run_id, token, evaluation_id, settings):
     with factory() as db:
         run = leased_run(db, run_id, token)
@@ -125,28 +191,8 @@ def prepare_attempt(factory, run_id, token, evaluation_id, settings):
             block = "model_call_budget"
         # Reserve a conservative token allowance while holding the run lock, so
         # parallel dispatches cannot all spend the same remaining budget.
-        spent = 0
-        for item in rows:
-            attempts = {}
-            for event in item.history:
-                attempt = event.get("attempt", 0)
-                amount = max(
-                    event.get("reserved_tokens", 0),
-                    (event.get("input_tokens") or 0)
-                    + (event.get("output_tokens") or 0),
-                )
-                attempts[attempt] = max(attempts.get(attempt, 0), amount)
-            spent += sum(attempts.values())
-        reserve = (
-            len(
-                json.dumps(
-                    {"input": run.inputs, "persona": row.profile}, ensure_ascii=False
-                ).encode()
-            )
-            // 3
-            + settings.llm_max_output_tokens
-            + 512
-        )
+        spent = accounted_tokens(rows)
+        reserve = persona_token_reservation(settings, run.inputs, row.profile)
         if spent + reserve > min(
             policy.get("token_budget", 200000), settings.simulation_token_budget
         ):
@@ -184,6 +230,21 @@ def save_attempt(factory, run_id, token, evaluation_id, output, metadata, error,
         row = db.get(PersonaEvaluation, evaluation_id)
         if not row:
             return
+        if output:
+            text = normalized(
+                output.get("comment", "") + " " + output.get("reason", "")
+            )
+            for other in evaluations(db, run_id):
+                previous = other.output or {}
+                if (
+                    other.id != row.id
+                    and len(text) >= 30
+                    and text
+                    == normalized(
+                        previous.get("comment", "") + " " + previous.get("reason", "")
+                    )
+                ):
+                    output = {**output, "repeated_language": True}
         row.output = output
         row.status = "completed" if output else "queued" if retry else "failed"
         row.error_code = error
@@ -223,12 +284,12 @@ def finalize(factory, run_id, token):
             if complete == len(rows)
             else ("partially_failed" if complete else "failed")
         )
-        run.stage = (
-            "report_ready"
-            if complete == len(rows)
-            else ("report_ready_partial" if complete else "failed")
-        )
         run.completed_at = now()
+        run.stage = {
+            "completed": "report_ready",
+            "partially_failed": "report_ready_partial",
+            "failed": "failed",
+        }[run.status]
         run.updated_at = now()
         run.lease_until = None
         run.lease_token = None
@@ -256,8 +317,6 @@ async def execute_run(factory, settings, run_id, token, evaluator=None):
     from langgraph.graph import END, START, StateGraph
     from langgraph.types import Send
 
-    evaluator = evaluator or evaluate_persona
-
     class State(TypedDict):
         ids: list[int]
 
@@ -266,6 +325,7 @@ async def execute_run(factory, settings, run_id, token, evaluator=None):
 
     async def persona_node(state: PersonaTask):
         evaluation_id = state["evaluation_id"]
+        retry_feedback = None
         for attempt in range(settings.llm_max_attempts):
             prepared = await asyncio.to_thread(
                 prepare_attempt, factory, run_id, token, evaluation_id, settings
@@ -281,7 +341,10 @@ async def execute_run(factory, settings, run_id, token, evaluator=None):
                 # Do not run a queued snapshot under a silently changed model.
                 if blocked:
                     raise ModelFailure(blocked)
-                if inputs.get("rules_version") != RULES_VERSION:
+                if (
+                    inputs.get("rules_version") != RULES_VERSION
+                    or inputs.get("prompt_version") != PROMPT_VERSION
+                ):
                     raise ModelFailure("configuration_changed")
                 expected = inputs.get("model_config", {})
                 if expected != {
@@ -290,8 +353,15 @@ async def execute_run(factory, settings, run_id, token, evaluator=None):
                     "json_mode": settings.llm_json_mode,
                 }:
                     raise ModelFailure("configuration_changed")
+                call = (
+                    evaluator(settings, inputs, profile)
+                    if evaluator is not None
+                    else evaluate_persona(
+                        settings, inputs, profile, retry_feedback=retry_feedback
+                    )
+                )
                 output, metadata = await asyncio.wait_for(
-                    evaluator(settings, inputs, profile),
+                    call,
                     timeout=settings.llm_timeout_seconds + 5,
                 )
                 output = Verdict.model_validate(
@@ -302,6 +372,7 @@ async def execute_run(factory, settings, run_id, token, evaluator=None):
                 output = None
                 error = exc.code
                 metadata = exc.metadata
+                retry_feedback = metadata.get("validation_check")
                 retry = exc.retryable and attempt + 1 < settings.llm_max_attempts
             except (TimeoutError, ValueError):
                 output = None
@@ -369,7 +440,8 @@ async def execute_run(factory, settings, run_id, token, evaluator=None):
 
 
 async def worker_loop(factory, settings):
-    warned = False
+    warned = None
+    retry_delay = 1
     while True:
         job = None
         stage = "persona adaptation queue"
@@ -385,13 +457,18 @@ async def worker_loop(factory, settings):
             if job:
                 stage = "simulation execution"
                 await execute_run(factory, settings, *job)
-            warned = False
+            if warned:
+                logger.info("Simulation worker database queues recovered")
+            warned = None
+            retry_delay = 1
         except Exception as error:
             if job:
                 with contextlib.suppress(Exception):
                     await asyncio.to_thread(expire_lease, factory, *job)
             # No provider exceptions, SQL parameters, inputs or secrets in logs.
-            if not warned:
+            hint = worker_failure_hint(error)
+            failure = (type(error).__name__, stage, hint)
+            if warned != failure:
                 # Some server/test logging configurations disable existing
                 # module loggers. Operational worker failures must remain visible.
                 logger.disabled = False
@@ -399,9 +476,12 @@ async def worker_loop(factory, settings):
                     "Simulation worker unavailable (%s) during %s. %s",
                     type(error).__name__,
                     stage,
-                    worker_failure_hint(error),
+                    hint,
                 )
-                warned = True
+                warned = failure
+            await asyncio.sleep(retry_delay)
+            retry_delay = min(retry_delay * 2, 30)
+            continue
         await asyncio.sleep(1)
 
 

@@ -372,7 +372,7 @@ tables or creates them when absent. It does not move existing rows.
 
 ### Saved simulation execution
 
-Migrations `0009_simulation_execution` and `0011_simulation_job_observability`
+Migrations `0009_simulation_execution` and `0011_simulation_run_metadata`
 add durable runs, per-persona evaluations, cache pointers, persisted job stages and
 expected-persona counts in the `buyora` schema. Configure `TOKEN_BD_API_URL`,
 `TOKEN_BD_API_KEY`, `TOKEN_BD_MODEL` and optionally `LLM_PROVIDER`. LiteLLM
@@ -432,6 +432,9 @@ processes can safely compete for jobs, while each job respects
 `SIMULATION_CONCURRENCY`. Apply migration 0011 before running this version.
 Detailed operations, recovery behavior and report verification are documented
 in [Simulation jobs, reports, and recovery](docs/simulation-reports.md).
+For queue database warnings, run `uv run python scripts/check_simulation_setup.py`
+to verify connectivity, worker tables/columns and pending repository migrations
+without printing credentials or reading job payloads.
 
 ### Report history and comparison
 
@@ -485,11 +488,11 @@ Example analytics fields:
 
 ### AI persona engine and recommendations (revision 0010)
 
-The current catalog contains **11** built-in buyer perspectives. Selection
+The current catalog contains **30** built-in buyer perspectives. Selection
 supports 2 through the configured maximum, including custom profiles, and the
 execution layer validates Quick 5, Standard 10, Deep 20 and Extended 30 modes.
-Expanding the curated built-in catalog to cover the larger modes remains future
-persona-engine work. See [AI implementation and rubric](docs/ai-simulation.md)
+English, Bangla and explicit Banglish reactions are supported. See
+[AI implementation and rubric](docs/ai-simulation.md)
 for score definitions, fallback formulas, limits, API examples and test commands.
 
 Apply `uv run alembic upgrade head` before starting the updated worker. Revision
@@ -516,6 +519,12 @@ The frontend exposes template adaptation and AI variants in the persona step,
 polls saved jobs, and labels fallback assessments on screen and in print.
 Recommendations and revisions for new server reports come from the backend.
 
+Revision `0011` adds `simulation_runs.stage` and `expected_personas`, backfilling
+existing runs from their saved inputs. New runs store the requested persona count
+before the first insert; retries preserve that count. Apply
+`uv run alembic upgrade head` before starting this backend on a database at `0010`.
+Databases already at `0011` need only the updated backend code and a restart.
+
 ## Backend ownership and contributors
 
 | Member | GitHub | Backend-related Phase 1 contribution |
@@ -525,19 +534,67 @@ Recommendations and revisions for new server reports come from the backend.
 | **H. M. Mehedi Hasan** | [@Mehedi26696](https://github.com/Mehedi26696) | Persona/AI services, trust scoring, evaluator validation, fallback, recommendations and revision logic |
 | **Abu Bakar** | [@abs-Futy7](https://github.com/abs-Futy7) | Durable simulation/report backend, worker orchestration, retries/recovery, progress, safeguards, report APIs/comparison and B1–B4 integration verification |
 
-## Future backend work
+## Remaining backend work
 
-1. Expand realistic, diverse and dynamic personas across behavior, budget, age
-   and preference contexts.
-2. Add advanced analytics, segmentation, trust analysis, purchase-intention
+1. Add advanced analytics, segmentation, trust analysis, purchase-intention
    analysis and richer historical comparisons.
-3. Add AI product-image quality and promotional-presentation analysis.
-4. Add competitor pricing, promotion and market-trend analysis using properly
-   sourced external data.
-5. Add platform-specific optimization for Facebook, Instagram, TikTok and
-   WhatsApp.
-6. Add Docker, GitHub Actions CI/CD, cloud deployment, monitoring, backups and
+2. Broaden verified vision-provider coverage beyond the pinned Gemini model.
+3. Add sourced external market research if the project scope later requires it.
+4. Add Docker, GitHub Actions CI/CD, cloud deployment, monitoring, backups and
    production cost/security controls.
 
 See the [root Phase 1 README](../README.md) for the complete product overview,
 team responsibilities and roadmap.
+
+### Image analysis history and storage cleanup
+
+Image analysis requests retain a private reference to the image object used at
+request time. Product image responses expose an opaque `image_revision`; image
+analysis responses expose the same value and `is_current_image`. A false value
+means the analysis belongs to an earlier or deleted image. A null revision or
+current-image flag identifies a legacy analysis whose exact image cannot be
+established. Legacy analyses without a snapshot fail safely if processed.
+
+Deleting an image prevents new analysis requests, but its existing analyses
+remain available to the owning seller while the product is accessible. Objects
+referenced by analyses remain private and are retained for the history. Image
+replacement schedules old-object cleanup transactionally. A failed cleanup
+remains queued and can be retried by an operator on the intended environment:
+
+```powershell
+uv run python cleanup_storage.py
+```
+
+The command processes up to 100 unreferenced objects per run. It skips objects
+still referenced by an active image or analysis. Review the target environment
+before running it; it deletes eligible objects from that environment's bucket.
+
+## Recovery of previously pending AI requests
+
+The Stage 1 contract, provenance fields, optional report attachments and shared
+AI request/token limits are documented in the
+[Phase 2 handover package](../docs/phase2/handoffs/01-shoma-to-mehdi.md).
+Apply revision 0018 before running this code. Generate contract artifacts with
+`uv run python scripts/export_phase2_contract.py`; verify fixtures with
+`uv run pytest -q tests/test_phase2_contract.py`.
+
+Stage 2 connects durable optional-AI processing for image, market and platform
+requests. Admission needs a fresh matching capable worker heartbeat; otherwise
+it returns `503` without saving pending work. Embedded workers run by default;
+set `SIMULATION_WORKER_ENABLED=false` in the API when using `python worker.py`
+separately. `PHASE2_AI_ENABLED=false` disables optional admission/processing.
+
+Run `uv run python scripts/check_stage2_setup.py --provider` to inspect schema,
+heartbeat and unbilled model/budget readiness. Image analysis uses
+`TOKEN_BD_VISION_MODEL=google/gemini-3.8-flash`; its live test passed through private
+Supabase storage and the normal adapter. A pinned policy bounds full UTF-8 prompt
+size plus 8192 image tokens and 1024 framing tokens, independent of the gateway's
+estimated counter. Other models still require native counting. Restart API/worker
+after changing `.env`. Market/platform failures support explicitly labeled fallback.
+
+Previously saved pending rows without a dispatch are not automatically replayed
+or charged. Review and explicitly recover them if needed. New jobs use saved
+snapshots, token reservations, leases and crash recovery without reissuing unknown
+paid calls. Read [Stage 2 AI outputs](../docs/phase2/AI_OUTPUTS.md) and
+[Mehdi's handoff](../docs/phase2/handoffs/02-mehdi-to-abu-bakar.md) for contracts,
+sample outputs, model versions, limitations and verification.
