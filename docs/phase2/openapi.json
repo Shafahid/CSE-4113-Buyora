@@ -3126,6 +3126,115 @@
         }
       }
     },
+    "/reports/{report_id}/analytics": {
+      "get": {
+        "tags": [
+          "simulation execution",
+          "reports"
+        ],
+        "summary": "Get Report Analytics",
+        "operationId": "get_report_analytics_reports__report_id__analytics_get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportAnalytics"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/{report_id}/pdf": {
+      "get": {
+        "tags": [
+          "simulation execution",
+          "reports"
+        ],
+        "summary": "Download Report Pdf",
+        "operationId": "download_report_pdf_reports__report_id__pdf_get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/simulation-runs": {
       "post": {
         "tags": [
@@ -6623,6 +6732,197 @@
         ],
         "title": "Registration"
       },
+      "ReportAnalytics": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "1.0",
+            "title": "Schema Version"
+          },
+          "simulation_label": {
+            "type": "string",
+            "title": "Simulation Label"
+          },
+          "report_id": {
+            "type": "string",
+            "title": "Report Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "coverage": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Coverage"
+          },
+          "score_definition": {
+            "type": "string",
+            "title": "Score Definition"
+          },
+          "rules_version": {
+            "type": "string",
+            "title": "Rules Version"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "persona_count": {
+            "type": "integer",
+            "title": "Persona Count"
+          },
+          "completed_count": {
+            "type": "integer",
+            "title": "Completed Count"
+          },
+          "failed_count": {
+            "type": "integer",
+            "title": "Failed Count"
+          },
+          "dimension_distributions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReportDimensionDistribution"
+            },
+            "type": "object",
+            "title": "Dimension Distributions"
+          },
+          "segments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "trust_signals": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Trust Signals"
+          },
+          "purchase_intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportDimensionDistribution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objection_groups": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Objection Groups"
+          },
+          "recommendations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Recommendations"
+          },
+          "optional_analyses": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Optional Analyses"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "product": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Product"
+          },
+          "post": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Post"
+          },
+          "reactions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Reactions"
+          },
+          "reaction_pagination": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reaction Pagination"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "simulation_label",
+          "report_id",
+          "title",
+          "coverage",
+          "score_definition",
+          "rules_version",
+          "prompt_version",
+          "model",
+          "persona_count",
+          "completed_count",
+          "failed_count",
+          "dimension_distributions",
+          "segments",
+          "trust_signals",
+          "purchase_intent",
+          "objection_groups",
+          "recommendations",
+          "optional_analyses",
+          "created_at",
+          "completed_at",
+          "product",
+          "post",
+          "reactions",
+          "reaction_pagination"
+        ],
+        "title": "ReportAnalytics"
+      },
       "ReportChanges": {
         "properties": {
           "applied": {
@@ -6691,6 +6991,21 @@
           "overall_score_difference": {
             "type": "number",
             "title": "Overall Score Difference"
+          },
+          "simulation_label": {
+            "type": "string",
+            "title": "Simulation Label"
+          },
+          "score_definition": {
+            "type": "string",
+            "title": "Score Definition"
+          },
+          "rules_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rules Versions"
           }
         },
         "type": "object",
@@ -6698,9 +7013,73 @@
           "reports",
           "dimensions",
           "persona_count_difference",
-          "overall_score_difference"
+          "overall_score_difference",
+          "simulation_label",
+          "score_definition",
+          "rules_versions"
         ],
         "title": "ReportComparison"
+      },
+      "ReportDimensionDistribution": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "mean",
+          "median",
+          "min",
+          "max"
+        ],
+        "title": "ReportDimensionDistribution"
       },
       "ReportListResponse": {
         "properties": {

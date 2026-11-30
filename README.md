@@ -294,7 +294,52 @@ test, clean Ruff/ESLint/TypeScript checks and a successful production build.
 GitHub contributor activity is also available on the
 [repository contributors page](https://github.com/Shafahid/CSE-4113-Buyora/graphs/contributors).
 
-## Future work
+## Phase 2 delivery status
+
+AB1/AB2 reporting, analytics and PDF work is implemented on the current feature
+branch, with backend tests passing. AB3 now includes Docker Compose for local
+full-stack development, container builds, GitHub Actions CI and an opt-in GHCR
+staging deployment workflow. A live staging deployment still requires the
+team's chosen host, DNS/TLS/reverse proxy and GitHub staging configuration.
+
+### Run the full stack with Docker Desktop
+
+Install Docker Desktop with Compose v2, then from the repository root:
+
+```powershell
+Copy-Item .env.compose.example .env.compose
+docker compose --env-file .env.compose up --build
+```
+
+Open `http://localhost:3001` and `http://localhost:8000/docs`. Compose starts
+PostgreSQL, applies Alembic migrations, then starts the FastAPI API, separate
+simulation/optional-AI worker and Next.js frontend. The default database and
+password are for local use only. Configure real provider and private Storage
+secrets only in the ignored `.env.compose`; never commit it. To stop services,
+run `docker compose --env-file .env.compose down`. `down -v` also removes the
+local PostgreSQL data volume.
+
+### Continuous integration and staging
+
+`.github/workflows/ci.yml` runs Ruff, pytest (including isolated PostgreSQL
+migration tests), frontend tests, ESLint, TypeScript, production build and
+container builds for pull requests and pushes to `main`. It uses mocked model
+calls and no paid AI credentials.
+
+`.github/workflows/staging.yml` publishes versioned backend and frontend images
+to GitHub Container Registry on merges to `main`. To enable its SSH deployment,
+configure repository variable `STAGING_DEPLOY_ENABLED=true`, plus variables
+`STAGING_HOST`, `STAGING_USER`, `STAGING_PATH` and `STAGING_API_URL`. Add secrets
+`STAGING_SSH_KEY` and `STAGING_GHCR_TOKEN` (read-package access on the staging
+host). Prepare the host with Docker Compose, a protected `.env.staging` file at
+`STAGING_PATH`, and a TLS reverse proxy. The staging environment should require
+review before deployment. The pipeline deploys migrations before restarting
+services; production deployment is intentionally not configured here.
+
+See [AB3 backend/container operations](backend/README.md#docker-compose-and-ci-staging-ab3)
+for service details and [frontend Docker notes](frontend/README.md#docker-build-and-compose-ab3).
+
+## Remaining future work
 
 1. **Realistic and diverse buyer personas**
    Make AI buyer personas more realistic, diverse and dynamic across age groups,
@@ -318,8 +363,9 @@ GitHub contributor activity is also available on the
    recommendations for Facebook, Instagram, TikTok and WhatsApp.
 
 6. **Cloud deployment and DevOps**
-   Add Docker, GitHub Actions CI/CD, automated deployment, monitoring, backups
-   and scalable cloud hosting so Buyora becomes publicly accessible and reliable.
+   The local containers, CI and configurable staging workflow are in place.
+   Remaining work includes connecting the team's staging host, monitoring,
+   backup/restore drills and production release controls.
 
 Additional production work includes profile editing, password recovery,
 accessibility testing, deployed cookie/CORS validation, database backup drills,

@@ -49,6 +49,40 @@ For a local PostgreSQL server without TLS, explicitly use `?sslmode=disable`.
 Environment variables override `.env`. The `.env` path is anchored to `backend/`.
 Missing or invalid connection configuration fails at application startup.
 
+## Docker Compose and CI/staging (AB3)
+
+From the repository root, copy `.env.compose.example` to the ignored
+`.env.compose`, then run `docker compose --env-file .env.compose up --build`.
+Compose starts local PostgreSQL, runs `alembic upgrade head` as a one-shot
+migration service, and starts the API and a separate worker. The API container
+has `SIMULATION_WORKER_ENABLED=false` so work is not double-processed. Local
+PostgreSQL is exposed only on `127.0.0.1:5433`; the application connects over the
+private Compose network. Set the optional Tokens.bd and Supabase values in the
+ignored environment file only when needed. The defaults are local-development
+credentials, never staging or production credentials.
+
+`backend/Dockerfile` builds the same locked Python dependencies for API, worker
+and migrations. The root `.dockerignore` plus `backend/.dockerignore` prevent
+credentials and local environments from entering build context. CI lives in
+`.github/workflows/ci.yml`: it runs Ruff, pytest with a disposable PostgreSQL 17
+service and the opt-in migration checks, and builds the backend image. No live
+model calls are made.
+
+On `main`, `.github/workflows/staging.yml` publishes SHA-tagged backend images
+to GHCR and deploys via SSH only when `STAGING_DEPLOY_ENABLED=true`. Required
+repository variables: `STAGING_HOST`, `STAGING_USER`, `STAGING_PATH`, and
+`STAGING_API_URL`. Required secrets: `STAGING_SSH_KEY` and
+`STAGING_GHCR_TOKEN` with package read access. The host must already have Docker
+Compose, a protected `.env.staging` in `STAGING_PATH`, and a TLS reverse proxy.
+That environment file must define `DATABASE_URL`, `CORS_ORIGINS`, secure cookie
+settings and any desired backend-only provider/Storage secrets. Configure the
+GitHub `staging` environment with required reviewers before enabling deployment.
+The job migrates before restarting services. No live host, account, DNS, TLS or
+staging credentials are provisioned by this repository change.
+
+For local cleanup use `docker compose --env-file .env.compose down`; add `-v`
+only if you intend to erase the local PostgreSQL volume.
+
 Create the application schema before using database-backed features:
 
 ```powershell
@@ -415,6 +449,42 @@ must be fully completed and owned by the current seller. It returns report-level
 overall scores and seven dimension averages, and supports reports produced with
 different persona counts. Listing, opening, searching and comparing reports do
 not call the model.
+
+### Advanced analytics and PDF export (Phase 2 AB1/AB2)
+
+`GET /reports/{id}/analytics?offset=0&limit=50` returns deterministic score
+distributions (count, mean, median and range), persona role/behavior segments,
+trust signals, purchase-intent scores, objection groups, recommendations and
+the immutable optional image/market analysis snapshots. Completed evaluations
+alone contribute to score statistics; failed evaluations remain represented in
+coverage. The `reactions` array is paginated (limit 1–100). Every response labels
+the values as AI-simulated and includes score definition, model/prompt/rules
+versions and dates.
+
+`GET /reports/{id}/pdf` returns a downloadable `application/pdf` report built
+only from the saved report. It includes the product/post snapshot, score table,
+persona segments, trust findings, objections, recommendations and optional
+image/market findings with available source/date provenance. No model call is
+made during export. The bundled PDF font currently supports English, not Bangla;
+Bangla report typography needs a licensed Unicode font before it can be claimed.
+Both endpoints use seller ownership checks; missing or another seller's report
+returns 404.
+
+Example analytics fields:
+
+```json
+{
+  "schema_version": "1.0",
+  "simulation_label": "AI-simulated buyer perspectives; not actual customer statistics",
+  "score_definition": "0-100; arithmetic means over completed evaluations only; failed evaluations excluded",
+  "rules_version": "buyer-perspectives-v2",
+  "dimension_distributions": {
+    "Interest": {"count": 8, "mean": 71.5, "median": 72.0, "min": 40.0, "max": 95.0}
+  },
+  "segments": [],
+  "reaction_pagination": {"offset": 0, "limit": 50, "total": 10}
+}
+```
 
 ### AI persona engine and recommendations (revision 0010)
 

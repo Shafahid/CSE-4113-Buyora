@@ -355,6 +355,17 @@ def test_report_history_snapshot_search_comparison_and_ownership(execution):
     assert detail["report"]["post"]["body"] == (
         "A reusable canvas bag for your daily commute. Price BDT 120."
     )
+    analytics = client.get(f"/reports/{first['id']}/analytics?offset=0&limit=2")
+    assert analytics.status_code == 200
+    assert analytics.json()["reaction_pagination"] == {
+        "offset": 0,
+        "limit": 2,
+        "total": 3,
+    }
+    pdf = client.get(f"/reports/{first['id']}/pdf")
+    assert pdf.status_code == 200
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF-")
 
     history = client.get(
         "/reports",
@@ -404,6 +415,8 @@ def test_report_history_snapshot_search_comparison_and_ownership(execution):
     sign_in(client, "report-intruder@example.com")
     assert client.get("/reports").json()["total"] == 0
     assert client.get(f"/reports/{first['id']}").status_code == 404
+    assert client.get(f"/reports/{first['id']}/analytics").status_code == 404
+    assert client.get(f"/reports/{first['id']}/pdf").status_code == 404
     assert (
         client.post(
             "/reports/compare",

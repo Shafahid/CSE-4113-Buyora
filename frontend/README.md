@@ -56,6 +56,17 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 
 Only public configuration belongs in `NEXT_PUBLIC_*` variables. Database credentials and Supabase secrets stay in `backend/.env`. Set backend `CORS_ORIGINS` to the exact frontend origin. Both servers should use the same hostname locally. HTTPS deployments need secure cookies; cross-site HTTPS also needs `SameSite=none`. Cookies are HttpOnly and every API call sends credentials. Browser requests supply Origin automatically.
 
+## Docker build and Compose (AB3)
+
+The frontend has a multi-stage Node 20 Dockerfile. `NEXT_PUBLIC_API_URL` is a
+build argument because Next.js embeds this public API URL into the browser bundle
+at build time. For the full local stack, follow the root README's Compose setup;
+the Docker Desktop Compose service builds API, worker and frontend images and
+starts the frontend at `http://localhost:3000`. CI runs the existing frontend
+test suite, lint, type-check and production build, then builds the container.
+The staging workflow builds a separate frontend image with the configured
+`STAGING_API_URL`. Never put credentials in `NEXT_PUBLIC_*` values.
+
 The example backend environment now has valid local cookie defaults and placeholder database values. The previously committed credential-like values were removed from the example file. If they were genuine, the owner must rotate the database password; editing the file does not remove Git history or revoke credentials.
 
 ## API contract and state

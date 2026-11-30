@@ -1,0 +1,4 @@
+.env.compose
+backend/.env
+backend/.env.*
+!backend/.env.example

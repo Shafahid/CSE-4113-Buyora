@@ -1,0 +1,85 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: buyora
+      POSTGRES_USER: buyora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-buyora-local-only}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - buyora-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buyora -d buyora"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build:
+      context: ./backend
+    command: ["uv", "run", "--no-sync", "alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://buyora:buyora-local-only@db:5432/buyora?sslmode=disable}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://buyora:buyora-local-only@db:5432/buyora?sslmode=disable}
+      CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000","http://localhost:3001"]'
+      SESSION_COOKIE_SECURE: "false"
+      SESSION_COOKIE_SAMESITE: lax
+      SIMULATION_WORKER_ENABLED: "false"
+      TOKEN_BD_API_URL: ${TOKEN_BD_API_URL:-}
+      TOKEN_BD_API_KEY: ${TOKEN_BD_API_KEY:-}
+      TOKEN_BD_MODEL: ${TOKEN_BD_MODEL:-}
+      TOKEN_BD_VISION_MODEL: ${TOKEN_BD_VISION_MODEL:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: ./backend
+    command: ["uv", "run", "--no-sync", "python", "worker.py"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://buyora:buyora-local-only@db:5432/buyora?sslmode=disable}
+      SIMULATION_WORKER_ENABLED: "false"
+      TOKEN_BD_API_URL: ${TOKEN_BD_API_URL:-}
+      TOKEN_BD_API_KEY: ${TOKEN_BD_API_KEY:-}
+      TOKEN_BD_MODEL: ${TOKEN_BD_MODEL:-}
+      TOKEN_BD_VISION_MODEL: ${TOKEN_BD_VISION_MODEL:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "${FRONTEND_PORT:-3001}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  buyora-postgres:
