@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -37,6 +38,11 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
+      - name: Validate Compose, Vercel, and monitoring configs
+        working-directory: .
+        run: |
+          docker compose -f compose.yaml config -q
+          backend/.venv/bin/python -c "import json, yaml; json.load(open('vercel.json')); json.load(open('ops/grafana/dashboards/buyora-overview.json')); yaml.safe_load(open('ops/prometheus/prometheus.yml')); yaml.safe_load(open('ops/prometheus/alerts.yml')); print('Ops and Vercel configs valid')"
       - name: Build API and worker image
         run: docker build -t buyora-backend:ci .
 

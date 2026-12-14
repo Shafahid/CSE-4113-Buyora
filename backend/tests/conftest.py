@@ -31,6 +31,7 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         "PHASE2_AI_ENABLED",
         "TOKEN_BD_VISION_MODEL",
         "MARKET_EVIDENCE_MAX_AGE_DAYS",
+        "METRICS_ENABLED",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setitem(Settings.model_config, "env_file", None)

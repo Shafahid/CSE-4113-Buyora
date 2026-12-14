@@ -85,10 +85,31 @@ def test_readiness_failure_is_503_without_connection_details(application) -> Non
 
     with TestClient(app) as client:
         response = client.get("/api/v1/health/ready")
+        status_response = client.get("/api/v1/health/status")
     assert response.status_code == 503
     assert response.json() == {"detail": "Database unavailable"}
     assert "private-password" not in response.text
     assert "private-host" not in response.text
+    assert status_response.status_code == 503
+    assert status_response.json() == {"detail": "Database unavailable"}
+    assert "private-password" not in status_response.text
+
+
+def test_prometheus_metrics_endpoint_is_opt_in_and_scrapable(settings):
+    settings.metrics_enabled = False
+    app = create_app(settings)
+    with TestClient(app) as client:
+        assert client.get("/metrics").status_code == 404
+
+    settings.metrics_enabled = True
+    app = create_app(settings)
+    with TestClient(app) as client:
+        assert client.get("/").status_code == 200
+        metrics = client.get("/metrics")
+        assert metrics.status_code == 200
+        assert "text/plain" in metrics.headers["content-type"]
+        assert "buyora_http_requests_total" in metrics.text
+        assert "/metrics" not in client.get("/openapi.json").json()["paths"]
 
 
 @pytest.mark.parametrize(

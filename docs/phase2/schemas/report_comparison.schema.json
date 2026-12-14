@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "ComparedReport": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "persona_count": {
+          "title": "Persona Count",
+          "type": "integer"
+        },
+        "overall_score": {
+          "title": "Overall Score",
+          "type": "number"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "persona_count",
+        "overall_score",
+        "created_at"
+      ],
+      "title": "ComparedReport",
+      "type": "object"
+    },
+    "DimensionComparison": {
+      "properties": {
+        "dimension": {
+          "title": "Dimension",
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Values",
+          "type": "object"
+        },
+        "difference": {
+          "title": "Difference",
+          "type": "number"
+        }
+      },
+      "required": [
+        "dimension",
+        "values",
+        "difference"
+      ],
+      "title": "DimensionComparison",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "reports": {
+      "items": {
+        "$ref": "#/$defs/ComparedReport"
+      },
+      "title": "Reports",
+      "type": "array"
+    },
+    "dimensions": {
+      "items": {
+        "$ref": "#/$defs/DimensionComparison"
+      },
+      "title": "Dimensions",
+      "type": "array"
+    },
+    "persona_count_difference": {
+      "title": "Persona Count Difference",
+      "type": "integer"
+    },
+    "overall_score_difference": {
+      "title": "Overall Score Difference",
+      "type": "number"
+    },
+    "simulation_label": {
+      "title": "Simulation Label",
+      "type": "string"
+    },
+    "score_definition": {
+      "title": "Score Definition",
+      "type": "string"
+    },
+    "rules_versions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rules Versions",
+      "type": "array"
+    },
+    "completed_counts": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Completed Counts",
+      "type": "array"
+    },
+    "prompt_versions": {
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Prompt Versions",
+      "type": "array"
+    },
+    "comparison_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Comparison Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "reports",
+    "dimensions",
+    "persona_count_difference",
+    "overall_score_difference",
+    "simulation_label",
+    "score_definition",
+    "rules_versions",
+    "completed_counts",
+    "prompt_versions",
+    "comparison_notes"
+  ],
+  "title": "ReportComparison",
+  "type": "object"
+}

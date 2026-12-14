@@ -1,0 +1,94 @@
+name: Production release (approval required)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Verified commit SHA tag previously built and tested on staging
+        required: true
+        type: string
+      confirm_staging_verified:
+        description: Confirm staging smoke tests and backup check completed
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      image_prefix: ${{ steps.meta.outputs.image_prefix }}
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+    steps:
+      - name: Validate release inputs
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          STAGING_VERIFIED: ${{ inputs.confirm_staging_verified }}
+        run: |
+          set -eu
+          if [ "$STAGING_VERIFIED" != "true" ]; then
+            echo "Production release blocked: confirm_staging_verified must be true." >&2
+            exit 1
+          fi
+          case "$INPUT_TAG" in
+            *[!a-zA-Z0-9._-]*|"")
+              echo "Invalid image_tag format." >&2
+              exit 1
+              ;;
+          esac
+          echo "image_prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+
+  deploy_production:
+    needs: validate
+    if: ${{ vars.PRODUCTION_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    # Configure required reviewers on the GitHub "production" environment so
+    # releases cannot execute without explicit team approval.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy Compose and monitoring files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ vars.PRODUCTION_HOST }}
+          username: ${{ vars.PRODUCTION_USER }}
+          key: ${{ secrets.PRODUCTION_SSH_KEY }}
+          source: compose.staging.yaml,ops/prometheus,ops/grafana
+          target: ${{ vars.PRODUCTION_PATH }}
+      - name: Pull verified image, migrate, and restart production
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          GHCR_TOKEN: ${{ secrets.PRODUCTION_GHCR_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          IMAGE_PREFIX: ${{ needs.validate.outputs.image_prefix }}
+          IMAGE_TAG: ${{ needs.validate.outputs.image_tag }}
+          PRODUCTION_PATH: ${{ vars.PRODUCTION_PATH }}
+          PRODUCTION_MONITORING_ENABLED: ${{ vars.PRODUCTION_MONITORING_ENABLED }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+        with:
+          host: ${{ vars.PRODUCTION_HOST }}
+          username: ${{ vars.PRODUCTION_USER }}
+          key: ${{ secrets.PRODUCTION_SSH_KEY }}
+          envs: GHCR_TOKEN,GHCR_USER,IMAGE_PREFIX,IMAGE_TAG,PRODUCTION_PATH,PRODUCTION_MONITORING_ENABLED,GRAFANA_ADMIN_PASSWORD
+          script: |
+            set -eu
+            cd "$PRODUCTION_PATH"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            export IMAGE_PREFIX IMAGE_TAG
+            if [ "${PRODUCTION_MONITORING_ENABLED:-false}" = "true" ]; then
+              [ -n "${GRAFANA_ADMIN_PASSWORD:-}" ] || { echo "GRAFANA_ADMIN_PASSWORD is required when monitoring is enabled" >&2; exit 1; }
+              export GRAFANA_ADMIN_PASSWORD
+              COMPOSE_PROFILE="--profile monitoring"
+            else
+              COMPOSE_PROFILE=""
+            fi
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml pull
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml run --rm migrate
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml up -d --remove-orphans
+            docker logout ghcr.io

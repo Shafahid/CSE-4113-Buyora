@@ -10,15 +10,17 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/${{ github.repository }}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    outputs:
+      image_prefix: ${{ steps.meta.outputs.image_prefix }}
     steps:
       - uses: actions/checkout@v4
       - name: Normalize image namespace
-        run: echo "IMAGE_PREFIX=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+        id: meta
+        run: echo "image_prefix=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -29,16 +31,16 @@ jobs:
           context: ./backend
           push: true
           tags: |
-            ${{ env.IMAGE_PREFIX }}:${{ github.sha }}
-            ${{ env.IMAGE_PREFIX }}:latest
+            ${{ steps.meta.outputs.image_prefix }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image_prefix }}:latest
       - uses: docker/build-push-action@v6
         with:
           context: ./frontend
           push: true
           build-args: NEXT_PUBLIC_API_URL=${{ vars.STAGING_API_URL }}
           tags: |
-            ${{ env.IMAGE_PREFIX }}-frontend:${{ github.sha }}
-            ${{ env.IMAGE_PREFIX }}-frontend:latest
+            ${{ steps.meta.outputs.image_prefix }}-frontend:${{ github.sha }}
+            ${{ steps.meta.outputs.image_prefix }}-frontend:latest
 
   deploy:
     needs: publish
@@ -53,28 +55,37 @@ jobs:
           host: ${{ vars.STAGING_HOST }}
           username: ${{ vars.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
-          source: compose.staging.yaml
+          source: compose.staging.yaml,ops/prometheus,ops/grafana
           target: ${{ vars.STAGING_PATH }}
       - name: Pull, migrate, and restart staging
         uses: appleboy/ssh-action@v1.2.0
         env:
           GHCR_TOKEN: ${{ secrets.STAGING_GHCR_TOKEN }}
           GHCR_USER: ${{ github.actor }}
-          IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
+          IMAGE_PREFIX: ${{ needs.publish.outputs.image_prefix }}
           IMAGE_TAG: ${{ github.sha }}
           STAGING_PATH: ${{ vars.STAGING_PATH }}
+          STAGING_MONITORING_ENABLED: ${{ vars.STAGING_MONITORING_ENABLED }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
         with:
           host: ${{ vars.STAGING_HOST }}
           username: ${{ vars.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
-          envs: GHCR_TOKEN,GHCR_USER,IMAGE_PREFIX,IMAGE_TAG,STAGING_PATH
+          envs: GHCR_TOKEN,GHCR_USER,IMAGE_PREFIX,IMAGE_TAG,STAGING_PATH,STAGING_MONITORING_ENABLED,GRAFANA_ADMIN_PASSWORD
           script: |
             set -eu
             cd "$STAGING_PATH"
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export IMAGE_PREFIX IMAGE_TAG
-            docker compose -f compose.staging.yaml pull
-            docker compose -f compose.staging.yaml run --rm migrate
-            docker compose -f compose.staging.yaml up -d --remove-orphans
+            if [ "${STAGING_MONITORING_ENABLED:-false}" = "true" ]; then
+              [ -n "${GRAFANA_ADMIN_PASSWORD:-}" ] || { echo "GRAFANA_ADMIN_PASSWORD is required when monitoring is enabled" >&2; exit 1; }
+              export GRAFANA_ADMIN_PASSWORD
+              COMPOSE_PROFILE="--profile monitoring"
+            else
+              COMPOSE_PROFILE=""
+            fi
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml pull
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml run --rm migrate
+            docker compose $COMPOSE_PROFILE -f compose.staging.yaml up -d --remove-orphans
             docker image prune -f
             docker logout ghcr.io

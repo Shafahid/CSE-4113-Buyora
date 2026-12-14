@@ -1,0 +1,391 @@
+{
+  "example_only": true,
+  "schema": "ReportAnalytics",
+  "payload": {
+    "schema_version": "1.0",
+    "simulation_label": "AI-simulated buyer perspectives; not actual customer statistics",
+    "report_id": "11111111-1111-1111-1111-111111111111",
+    "title": "Canvas bag",
+    "coverage": {
+      "completed": 2,
+      "total": 3,
+      "failed": 1
+    },
+    "score_definition": "0-100; arithmetic means over completed evaluations only; failed evaluations excluded",
+    "rules_version": "buyer-perspectives-v2",
+    "prompt_version": "buyer-evaluator-v2.3",
+    "model": "example-model",
+    "persona_count": 3,
+    "completed_count": 2,
+    "failed_count": 1,
+    "dimension_distributions": {
+      "Interest": {
+        "count": 2,
+        "mean": 75.0,
+        "median": 75.0,
+        "min": 70.0,
+        "max": 80.0
+      },
+      "Relevance": {
+        "count": 2,
+        "mean": 72.0,
+        "median": 72.0,
+        "min": 68.0,
+        "max": 76.0
+      },
+      "Value": {
+        "count": 2,
+        "mean": 70.0,
+        "median": 70.0,
+        "min": 65.0,
+        "max": 75.0
+      },
+      "Price fit": {
+        "count": 2,
+        "mean": 68.0,
+        "median": 68.0,
+        "min": 60.0,
+        "max": 76.0
+      },
+      "Trust": {
+        "count": 2,
+        "mean": 64.0,
+        "median": 64.0,
+        "min": 58.0,
+        "max": 70.0
+      },
+      "Clarity": {
+        "count": 2,
+        "mean": 74.0,
+        "median": 74.0,
+        "min": 70.0,
+        "max": 78.0
+      },
+      "Purchase intent": {
+        "count": 2,
+        "mean": 66.0,
+        "median": 66.0,
+        "min": 54.0,
+        "max": 78.0
+      }
+    },
+    "segments": [
+      {
+        "segment": "Budget student",
+        "persona_count": 1,
+        "dimension_scores": {
+          "Interest": 70.0,
+          "Relevance": 68.0,
+          "Value": 65.0,
+          "Price fit": 60.0,
+          "Trust": 58.0,
+          "Clarity": 70.0,
+          "Purchase intent": 54.0
+        }
+      },
+      {
+        "segment": "Busy professional",
+        "persona_count": 1,
+        "dimension_scores": {
+          "Interest": 80.0,
+          "Relevance": 76.0,
+          "Value": 75.0,
+          "Price fit": 76.0,
+          "Trust": 70.0,
+          "Clarity": 78.0,
+          "Purchase intent": 78.0
+        }
+      }
+    ],
+    "budget_segments": [
+      {
+        "segment": "High budget sensitivity",
+        "persona_count": 1,
+        "dimension_scores": {
+          "Interest": 70.0,
+          "Relevance": 68.0,
+          "Value": 65.0,
+          "Price fit": 60.0,
+          "Trust": 58.0,
+          "Clarity": 70.0,
+          "Purchase intent": 54.0
+        }
+      },
+      {
+        "segment": "Low budget sensitivity",
+        "persona_count": 1,
+        "dimension_scores": {
+          "Interest": 80.0,
+          "Relevance": 76.0,
+          "Value": 75.0,
+          "Price fit": 76.0,
+          "Trust": 70.0,
+          "Clarity": 78.0,
+          "Purchase intent": 78.0
+        }
+      }
+    ],
+    "trust_signals": {
+      "price": {
+        "supplied": true,
+        "visible": true,
+        "negative": false,
+        "source": "post",
+        "evidence": [
+          "Price BDT 120"
+        ]
+      },
+      "delivery_cost": {
+        "supplied": false,
+        "visible": false,
+        "negative": false,
+        "source": null,
+        "evidence": []
+      }
+    },
+    "trust_breakdown": {
+      "distribution": {
+        "count": 2,
+        "mean": 64.0,
+        "median": 64.0,
+        "min": 58.0,
+        "max": 70.0
+      },
+      "supplied_cues": [
+        "price"
+      ],
+      "visible_cues": [
+        "price"
+      ],
+      "missing_cues": [
+        "delivery_cost"
+      ],
+      "negative_cues": [],
+      "visibility_rate": 0.5
+    },
+    "purchase_intent": {
+      "count": 2,
+      "mean": 66.0,
+      "median": 66.0,
+      "min": 54.0,
+      "max": 78.0
+    },
+    "purchase_intent_breakdown": {
+      "distribution": {
+        "count": 2,
+        "mean": 66.0,
+        "median": 66.0,
+        "min": 54.0,
+        "max": 78.0
+      },
+      "tiers": {
+        "high": 1,
+        "moderate": 0,
+        "low": 1
+      },
+      "tier_definitions": "high >= 76, moderate 60-75, low < 60 (AI-simulated scores)",
+      "top_blockers": [
+        {
+          "topic": "delivery_cost",
+          "frequency": 1,
+          "sample_questions": [
+            "What is the courier fee outside Dhaka?"
+          ]
+        }
+      ]
+    },
+    "objection_groups": [
+      {
+        "topic": "delivery_cost",
+        "frequency": 1,
+        "persona_ids": [
+          "budget"
+        ],
+        "questions": [
+          "What is the courier fee outside Dhaka?"
+        ],
+        "evidence": [
+          "Price BDT 120"
+        ]
+      }
+    ],
+    "information_gaps": [
+      {
+        "topic": "delivery_cost",
+        "status": "missing_from_product_and_post",
+        "frequency": 1,
+        "sample_questions": [
+          "What is the courier fee outside Dhaka?"
+        ]
+      }
+    ],
+    "recommendations": [
+      {
+        "id": "delivery_cost",
+        "title": "Show the total delivery cost",
+        "detail": "1 completed perspective(s) asked about this topic. Verify the seller-supplied details before publishing.",
+        "priority": "High priority",
+        "frequency": 1
+      }
+    ],
+    "optional_analyses": {
+      "schema_version": "1.0",
+      "image_insights": [
+        {
+          "schema_version": "1.0",
+          "id": 1,
+          "completed_at": "2026-11-28T06:00:00Z",
+          "result": {
+            "schema_version": "1.0",
+            "clarity": {
+              "assessment": "good",
+              "feedback": "Example: the product is visible.",
+              "severity": "uncertain",
+              "observation": null
+            },
+            "lighting": {
+              "assessment": "good",
+              "feedback": "Example: the product is visible.",
+              "severity": "uncertain",
+              "observation": null
+            },
+            "composition": {
+              "assessment": "good",
+              "feedback": "Example: the product is visible.",
+              "severity": "uncertain",
+              "observation": null
+            },
+            "background": {
+              "assessment": "good",
+              "feedback": "Example: the product is visible.",
+              "severity": "uncertain",
+              "observation": null
+            },
+            "text_readability": {
+              "assessment": "good",
+              "feedback": "Example: the product is visible.",
+              "severity": "uncertain",
+              "observation": null
+            },
+            "product_consistency": {
+              "assessment": "good",
+              "feedback": "Example: the product is visible.",
+              "severity": "uncertain",
+              "observation": null
+            },
+            "suggestions": [
+              "Example: use a plain background."
+            ],
+            "metadata": null
+          },
+          "input_snapshot": null,
+          "image_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "market_comparisons": [
+        {
+          "schema_version": "1.0",
+          "id": 1,
+          "completed_at": "2026-11-28T06:00:00Z",
+          "result": {
+            "schema_version": "1.0",
+            "feature_comparison": "Example only: compare seller-supplied descriptions.",
+            "offer_comparison": "No offers were supplied.",
+            "competitive_strengths": [],
+            "competitive_weaknesses": [],
+            "marketing_recommendations": [
+              "Show the bag dimensions."
+            ],
+            "limitations": [
+              "Example data; no live market research was performed."
+            ],
+            "data_status": "sufficient_data",
+            "metadata": null
+          },
+          "input_snapshot": {
+            "schema_version": "1.0",
+            "product": {
+              "id": 1,
+              "name": "Canvas bag",
+              "category": "Accessories",
+              "price": "120.00",
+              "currency": "BDT",
+              "description": null,
+              "features": []
+            },
+            "competitors": [
+              {
+                "id": 1,
+                "product_id": 1,
+                "competitor_name": "Example Store",
+                "product_name": "Canvas bag",
+                "competitor_description": null,
+                "category": "Accessories",
+                "price": "125.00",
+                "currency": "BDT",
+                "offer": null,
+                "platform": "facebook",
+                "observed_at": "2026-11-28",
+                "notes": null,
+                "source_url": "https://example.com/listing",
+                "source_note": "Seller-entered example; not independently verified"
+              }
+            ],
+            "language": "en",
+            "budget": {
+              "max_input_tokens": 16384,
+              "max_output_tokens": 4096,
+              "max_attempts": 1,
+              "timeout_seconds": 90
+            },
+            "comparison_date": null,
+            "max_evidence_age_days": 90
+          },
+          "image_revision": null
+        }
+      ]
+    },
+    "created_at": "2026-11-28T06:00:00Z",
+    "completed_at": "2026-11-28T06:00:00Z",
+    "product": {
+      "name": "Canvas bag",
+      "category": "Accessories",
+      "price": "120.00",
+      "currency": "BDT"
+    },
+    "post": {
+      "headline": "Canvas bag",
+      "body": "Example caption: BDT 120.",
+      "platform": "facebook"
+    },
+    "reactions": [
+      {
+        "persona": {
+          "id": "budget",
+          "name": "Nadia",
+          "role": "Budget student",
+          "budget": "High sensitivity"
+        },
+        "scores": [
+          70,
+          68,
+          65,
+          60,
+          58,
+          70,
+          54
+        ],
+        "comment": "Example simulated reaction asking about delivery cost.",
+        "objections": [
+          "What is the courier fee outside Dhaka?"
+        ],
+        "status": "complete"
+      }
+    ],
+    "reaction_pagination": {
+      "offset": 0,
+      "limit": 50,
+      "total": 3
+    }
+  }
+}

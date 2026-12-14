@@ -36,6 +36,11 @@ from app.services.ai.provider import (
 from app.services.image_analysis import ImageAnalysisInput
 from app.services.llm import ModelFailure
 from app.services.market_analysis import MarketInput
+from app.services.observability import (
+    record_ai_call,
+    record_stale_competitor_warning,
+    record_worker_loop_failure,
+)
 from app.services.platform_content import PlatformGenerationInput
 from app.services.processing_admission import DurableProcessingAdmission
 
@@ -355,6 +360,24 @@ def perform(settings, gateway, kind, payload, storage=None):
         )
     if kind == "market_analysis":
         data = MarketInput.model_validate(payload)
+        from app.services.ai.market import evidence_issues
+
+        stale_count = sum(
+            "stale_or_future"
+            in evidence_issues(data, evidence, settings.market_evidence_max_age_days)
+            for evidence in data.competitors
+        )
+        if stale_count:
+            record_stale_competitor_warning(stale_count)
+            logger.warning(
+                "stale_competitor_evidence",
+                extra={
+                    "event_fields": {
+                        "event": "stale_competitor_evidence",
+                        "warning_count": stale_count,
+                    }
+                },
+            )
         result = GroundedMarketAnalyzer(settings, gateway).analyze(data)
         if not verify_grounding(data, result, settings):
             raise ModelFailure("ungrounded_output")
@@ -400,6 +423,31 @@ async def execute(factory, settings, gateway, job, *, runner=None):
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+    outcome = (
+        "failed"
+        if error
+        else "fallback"
+        if provenance and provenance.source == "fallback"
+        else "success"
+    )
+    record_ai_call(
+        kind,
+        outcome,
+        latency_ms=provenance.latency_ms if provenance else None,
+        input_tokens=provenance.input_tokens if provenance else None,
+        output_tokens=provenance.output_tokens if provenance else None,
+    )
+    if error:
+        logger.warning(
+            "optional_ai_job_failed",
+            extra={
+                "event_fields": {
+                    "event": "optional_ai_job_failed",
+                    "kind": kind,
+                    "failure_code": error,
+                }
+            },
+        )
     await asyncio.to_thread(finalize, factory, job_id, token, result, error, provenance)
 
 
@@ -444,16 +492,28 @@ async def worker_loop(factory, settings):
                 if job:
                     await execute(factory, settings, gateway, job)
                 if warned:
-                    logger.info("Optional AI queue recovered")
+                    logger.info(
+                        "optional_ai_queue_recovered",
+                        extra={
+                            "event_fields": {"event": "optional_ai_queue_recovered"}
+                        },
+                    )
                 delay, warned = 1, False
             except Exception as error:
                 if not warned:
                     from app.services.simulation_worker import worker_failure_hint
 
+                    record_worker_loop_failure("optional_ai")
+                    hint = worker_failure_hint(error)
                     logger.warning(
-                        "Optional AI worker unavailable (%s). %s",
-                        type(error).__name__,
-                        worker_failure_hint(error),
+                        "optional_ai_worker_unavailable",
+                        extra={
+                            "event_fields": {
+                                "event": "optional_ai_worker_unavailable",
+                                "exception_type": type(error).__name__,
+                                "hint": hint,
+                            }
+                        },
                     )
                     warned = True
                 delay = min(delay * 2, 30)

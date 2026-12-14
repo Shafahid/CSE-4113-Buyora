@@ -1,275 +1,213 @@
-# Buyora — Phase 1
+# Buyora
 
 Buyora is an AI-assisted pre-publish buyer-reaction simulator for Bangladeshi
 social-commerce sellers. A seller can save a product and promotional post,
-select fictional buyer perspectives, run an AI-backed simulation, and review
-likely questions, objections, trust gaps and content-improvement suggestions
-before publishing or boosting the post.
+upload private product photos, record source-labeled competitor evidence,
+select fictional buyer perspectives, run an AI-backed simulation, review
+advanced analytics and platform-specific drafts, and export a downloadable PDF
+report before publishing or boosting a post.
 
-Phase 1 delivers the authenticated product-to-report workflow, durable
-background simulation processing, deterministic recovery when the model is
-unavailable, immutable saved reports, report history and comparison, and a
-responsive Next.js workspace connected to a FastAPI backend.
-
-> Buyora produces fictional AI simulations. Reactions, scores and the 60-viewer
+> Buyora produces fictional AI simulations. Reactions, scores, and the 60-viewer
 > spread visualization are not real customer feedback, calibrated purchase
-> probabilities, reach forecasts or guarantees of sales.
+> probabilities, reach forecasts, or guarantees of sales.
 
-## Phase 1 status
+---
+
+## Project status (Phase 1 + Phase 2 Stages 1–3)
+
+Phase 1 is complete, and **Phase 2 Stages 1, 2, and 3** are implemented and
+verified on the current development branch (with Stage 4 frontend UI integration
+next):
 
 | Area | Implemented |
 | --- | --- |
-| Seller accounts | Registration, login, logout, current-user session and seller isolation |
-| Products | Create, read, update, archive/restore, duplicate, soft-delete and private image upload/removal |
-| Promotional posts | Create, read, permanently delete and preserve immutable caption versions |
-| Simulation setup | Audience, language, editable persona selection and contextual/AI persona adaptation |
-| Simulation modes | Backend validation for Quick 5, Standard 10, Deep 20 and Extended 30, plus custom 2–30 selection |
-| Job processing | Durable queue, persisted stages, bounded concurrency, retry/backoff, idempotency, leases and restart recovery |
-| AI evaluation | Seven scores, comments, reasons, positives, questions, objections, evidence and score drivers |
-| Safeguards | Deterministic fallback, token/model-call budgets, retry caps, usage/latency and provider-cost metadata when available |
-| Reports | Immutable snapshots, recommendations, caption revision, history, search/filter, deletion and seven-dimension comparison |
-| Frontend | Dashboard, products, posts, simulation progress, reports, history, comparison, settings and print/PDF output |
-| Verification | Backend unit/API/migration tests, frontend unit/integration tests, lint, type-check and production build |
+| Seller accounts & security | Argon2 passwords, HttpOnly `buyora_session` cookie, CSRF Origin validation, seller isolation (`404` on unowned records), and per-seller optional-AI rate/token budgets |
+| Products & private images | Full product CRUD, private Supabase Storage upload/replace/delete, 5-minute signed URLs, and immutable image revision snapshots |
+| Promotional posts & variants | Immutable post versions plus versioned multi-platform content variants (`facebook`, `instagram`, `tiktok`, `whatsapp`) with `seller` / `ai` / `fallback` origins |
+| Personas & simulation modes | **30 curated buyer profiles** across Quick (5), Standard (10), Deep (20), and Extended (30) modes, English / Bangla / Banglish support, and contextual/AI persona adaptation |
+| AI intelligence (Stage 2) | Seven-dimension buyer evaluations, Gemini 3.8 Flash vision image analysis with bounded input budgets, source-grounded competitor & market analysis with staleness exclusions, and grounded multi-platform copy drafts |
+| Durable job execution | Separate simulation, persona-adaptation, and optional-AI PostgreSQL queues (`SKIP LOCKED`, leases, heartbeats, idempotent retries, and interruption recovery without rebilling) |
+| Advanced analytics & PDF (Stage 3) | `GET /reports/{id}/analytics` (distributions, role & budget-sensitivity segments, trust/purchase-intent breakdowns, information gaps, immutable optional findings), `POST /reports/compare` with version/size notes, and `GET /reports/{id}/pdf` with Bangla TTF font support |
+| Operations & observability (Stage 3) | `GET /api/v1/health/live`, `/ready`, `/status`, structured JSON stdout logs, Prometheus `/metrics` + worker `:9101` metrics, Grafana dashboard, 8 Prometheus alert rules, and smoke-check tooling |
+| Deployment & CI/CD (Stage 3) | Dockerfiles, local/staging Compose (`--profile monitoring`), GitHub Actions CI (PostgreSQL 17 migrations + frontend/backend tests + Docker builds), GHCR staging deploy, approval-gated production release workflow, and single-project Vercel multi-service config (`vercel.json`) |
+| Frontend workspace | Phase 1 dashboard, products, posts, simulation progress, reports, history, comparison, settings, and generated Phase 2 TypeScript API types (`frontend/src/lib/api-schema.ts`); Stage 4 UI screens pending |
 
-The execution backend supports up to 30 submitted personas. The currently
-committed built-in catalog contains 11 curated profiles, and the frontend still
-uses editable/custom selection rather than a complete four-mode selector.
-Expanding the built-in catalog and exposing all four named modes directly in the
-UI remain integration work.
+---
 
 ## How Buyora works
 
 ```text
 Seller account
     ↓
-Product + private images
+Product + private images (+ optional vision analysis) + competitor evidence (+ optional market analysis)
     ↓
-Promotional post + immutable version
+Promotional post + immutable version (+ optional Facebook/Instagram/TikTok/WhatsApp variants)
     ↓
-Audience + selected fictional buyer personas
+Audience + 30-persona catalog (Quick 5 / Standard 10 / Deep 20 / Extended 30)
     ↓
-Durable simulation job
+Durable PostgreSQL queues (simulation + persona adaptation + optional AI)
     ↓
-Bounded worker → AI evaluator → deterministic fallback when required
+Bounded worker → AI evaluator / deterministic fallback when required
     ↓
-Independent saved reactions + real progress
-    ↓
-Immutable report → recommendations → history → comparison → print/PDF
+Immutable report snapshot → Advanced analytics → Report comparison → Server PDF export
 ```
 
 The backend freezes the product, exact post version, audience, language,
-personas, model identity, prompt/rules versions and execution policy when a run
-is created. Later product edits or post revisions do not rewrite an old report.
+personas, optional analysis snapshots, model identity, prompt/rules versions,
+and execution policy when a run is created. Later edits never rewrite saved
+reports.
+
+---
 
 ## Technology stack
 
 ### Frontend
-
-- Next.js 16 App Router
-- React 19 and TypeScript
+- Next.js 16 App Router, React 19, TypeScript
 - CSS Modules and global CSS
-- Browser print/PDF support
-- Typed FastAPI contract generated from OpenAPI
+- Typed FastAPI contract generated from OpenAPI (`frontend/src/lib/api-schema.ts`)
 
-### Backend
+### Backend & Operations
+- Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic (`0001`–`0018`)
+- PostgreSQL + private object storage (Supabase or local Postgres in Docker)
+- LiteLLM / Tokens.bd adapters, Gemini 3.8 Flash vision, LangGraph worker orchestration
+- ReportLab PDF generator (`fonts-lohit-beng-bengali` bundled in Docker)
+- Prometheus (`prometheus-client`), Grafana provisioned dashboards & alerts
+- Docker Compose, GitHub Actions CI/CD, Vercel Services (`vercel.json`)
 
-- Python 3.13
-- FastAPI and Pydantic
-- SQLAlchemy 2 and Alembic
-- PostgreSQL hosted through Supabase
-- Private Supabase Storage for product images
-- LiteLLM provider adapter and LangGraph worker orchestration
-- Pytest and Ruff
+---
 
 ## Repository structure
 
 ```text
 CSE-4113-Buyora/
+├── .github/workflows/
+│   ├── ci.yml                 # Backend Ruff/pytest/Postgres-17 + frontend tests/build + Docker/config checks
+│   ├── staging.yml            # GHCR versioned image publish + opt-in staging Compose deploy
+│   └── release.yml            # Approval-gated production image promotion workflow
 ├── backend/
 │   ├── app/
-│   │   ├── api/routes/        # Authentication, catalog, simulation and report APIs
-│   │   ├── core/              # Configuration, storage and persona diversity
+│   │   ├── api/routes/        # Auth, products/images, posts/variants, competitor evidence, AI analyses, simulations, reports, health
+│   │   ├── core/              # Settings, private storage client, persona diversity
 │   │   ├── db/                # SQLAlchemy engine/session setup
-│   │   ├── models/            # Persistent application models
-│   │   ├── schemas/           # Execution and report contracts
-│   │   └── services/          # AI, worker, scoring, recommendations and reports
-│   ├── migrations/versions/   # Reviewed Alembic revisions 0001–0011
-│   ├── tests/                 # Backend, worker, migration and lifecycle tests
-│   ├── docs/                  # AI and simulation/report operational documentation
-│   └── worker.py              # Standalone durable worker entry point
+│   │   ├── models/            # Persistent public + buyora schema models
+│   │   ├── schemas/           # Execution, reporting, and Phase 2 v1.0 contracts
+│   │   └── services/          # AI adapters/queues, worker, trust scoring, analytics, PDF, observability
+│   ├── migrations/versions/   # Reviewed Alembic revisions 0001–0018
+│   ├── scripts/               # Contract/fixture exporters, setup checks, Stage 3 smoke verification
+│   ├── tests/                 # 310 backend tests (unit, API, contract, observability, Postgres 17 migrations)
+│   ├── docs/                  # AI simulation, reports, and AB4 operations/recovery runbooks
+│   ├── Dockerfile             # Python 3.13 + uv + fonts-lohit-beng-bengali
+│   ├── main.py                # Standard ASGI entry point (uvicorn / Docker)
+│   ├── vercel_app.py          # Vercel serverless ASGI entry point mounted at /backend
+│   └── worker.py              # Standalone durable worker + Prometheus :9101 metrics server
 ├── frontend/
-│   ├── src/app/               # Public and authenticated App Router pages
-│   ├── src/components/        # Workspace, simulation and report UI
-│   ├── src/lib/               # Typed API clients, state and domain helpers
-│   └── tests/                 # Unit and live isolated API integration tests
-└── docs/
-    ├── PRODUCT_REQUIREMENTS_DOCUMENT.md
-    └── Buyora_Phase_1_Member_Tasks.md
+│   ├── src/app/               # Public and authenticated Next.js App Router pages
+│   ├── src/components/        # Workspace, simulation, and report UI
+│   ├── src/lib/               # Typed API client, generated OpenAPI types, state helpers
+│   ├── tests/                 # Unit and live isolated FastAPI integration tests
+│   └── Dockerfile             # Multi-stage Node 20 Next.js production container
+├── ops/
+│   ├── prometheus/            # prometheus.yml + 8 operational alert rules (alerts.yml)
+│   └── grafana/               # Auto-provisioned datasource + Buyora Staging Operations dashboard
+├── docs/
+│   ├── Buyora_Phase_2_Sequential_Handover_README.md
+│   └── phase2/                # OpenAPI, JSON schemas, example fixtures, and stage handoffs (01–03)
+├── compose.yaml               # Local stack (db, migrate, api, worker, frontend + monitoring profile)
+├── compose.staging.yaml       # Staging/production Compose deployment with optional monitoring profile
+└── vercel.json                # Single-project Vercel Services config (frontend / + backend /backend)
 ```
 
-## Phase 1 capabilities
-
-### Authentication and ownership
-
-Passwords are Argon2-hashed and sessions are stored server-side. The browser
-receives an HttpOnly session cookie. Protected operations enforce seller
-ownership in the backend; inaccessible resources return `404` to avoid exposing
-another seller's data. State-changing browser requests require an allowed
-Origin.
-
-### Product and post management
-
-Products support descriptive fields, BDT pricing, features, delivery, warranty,
-return policy, lifecycle status and private images. Promotional posts are linked
-to an owned product. Every meaningful content edit creates a new immutable post
-version, allowing simulations to reference the exact tested caption.
-
-### Personas and AI evaluation
-
-Persona profiles are fictional buying perspectives, not real demographic
-records. Profiles can be selected and edited, adapted to saved product/post and
-audience context, and evaluated in English or Bangla. Duplicate identities and
-near-duplicate priorities are rejected.
-
-Each completed reaction contains seven scores from 0–100:
-
-1. Interest
-2. Relevance
-3. Value
-4. Price fit
-5. Trust
-6. Clarity
-7. Purchase intent
-
-The AI response must also include grounded evidence, objections and one driver
-for every score. Invalid or unsupported output is rejected. When enabled,
-deterministic fallback produces an explicitly labeled information-completeness
-assessment instead of pretending a model response succeeded.
-
-### Durable jobs and retries
-
-Simulation runs persist `queued`, `evaluating`, `report_ready`,
-`report_ready_partial` or `failed` stages and expose expected, queued, running,
-processed, completed and failed counts. Persona outputs are saved independently.
-Completed AI outputs are not rerun when another perspective is retried.
-
-The worker uses PostgreSQL row locks, leases and heartbeats. Unknown in-flight
-provider calls after interruption are marked `interrupted` for explicit retry,
-preventing accidental duplicate billing. Request UUIDs make creation and bulk
-retry operations idempotent.
-
-### Reports and comparison
-
-Reports contain immutable inputs, completed and failed reactions,
-recommendations, grouped objections, revised-caption annotations, scoring/model/
-prompt versions, fallback indicators and usage metadata.
-
-Dedicated report APIs support seller-owned history, snapshot search, status/mode/
-date filters, pagination, detail, deletion and comparison of two fully completed
-reports with different persona counts. Comparison calculates overall and all
-seven dimension averages while excluding failed evaluations.
-
-## Main routes
-
-| Frontend route | Purpose |
-| --- | --- |
-| `/` | Public product landing page |
-| `/login`, `/register` | Seller authentication |
-| `/dashboard` | Workspace overview and saved metrics |
-| `/products` | Product and image management |
-| `/posts` | Promotional posts and version history |
-| `/simulate` | Audience, persona selection and simulation execution |
-| `/reports/[id]` | Full saved report, recommendations, retries and print/PDF |
-| `/history` | In-progress and completed simulation history |
-| `/compare` | Compare completed reports |
-| `/settings` | Local display preferences and account overview |
-
-Interactive backend documentation is available at `/docs` while FastAPI is
-running. Important APIs include `/auth/*`, `/products`, `/posts`,
-`/simulation-options`, `/persona-adaptations`, `/simulation-runs` and `/reports`.
+---
 
 ## Local development
 
-### Prerequisites
+### Option 1 — Full stack with Docker Compose (recommended)
 
-- Node.js 20.9 or newer
-- Python 3.13 or newer
-- `uv`
-- PostgreSQL/Supabase connection
-- Optional private Supabase Storage bucket
-- Optional Tokens.bd-compatible model endpoint; deterministic fallback can run
-  without a model key
-
-### 1. Configure and migrate the backend
+Includes PostgreSQL 17, automatic Alembic migrations, FastAPI API, standalone
+worker, Next.js frontend, and optional Prometheus + Grafana monitoring:
 
 ```powershell
+Copy-Item .env.compose.example .env.compose
+# Update local passwords in .env.compose (git-ignored)
+
+# Core app stack:
+docker compose --env-file .env.compose up --build
+
+# Full stack WITH Prometheus & Grafana monitoring:
+docker compose --env-file .env.compose --profile monitoring up --build
+```
+
+- **Frontend:** http://localhost:3001
+- **Backend Swagger UI:** http://localhost:8000/docs
+- **Health & queue status:** http://localhost:8000/api/v1/health/status
+- **Prometheus:** http://127.0.0.1:9090 (`buyora-api` and `buyora-worker` targets + 8 alert rules)
+- **Grafana:** http://127.0.0.1:3002 (dashboard **Buyora → Buyora Staging Operations**)
+
+Stop cleanly with `docker compose --env-file .env.compose --profile monitoring down`
+(add `-v` only to wipe local volumes).
+
+### Option 2 — Direct local backend + frontend
+
+Prerequisites: Node.js 20.9+, Python 3.13+, `uv`, and a PostgreSQL/Supabase URL.
+
+```powershell
+# Terminal 1 — Backend (current schema head: 0018)
 cd backend
 uv sync --locked
 Copy-Item .env.example .env
-```
-
-Replace placeholders in `backend/.env`. Never commit `.env`, database passwords,
-Supabase secret keys or model API keys.
-
-```powershell
 uv run alembic upgrade head
-uv run alembic current
-```
-
-The current Phase 1 schema revision is `0011`.
-
-### 2. Start the backend
-
-The simplest local configuration embeds the worker:
-
-```powershell
 uv run uvicorn main:app --reload
-```
+# If SIMULATION_WORKER_ENABLED=false, also run: uv run python worker.py
 
-API: `http://127.0.0.1:8000`
-OpenAPI: `http://127.0.0.1:8000/docs`
-
-For a separate worker process:
-
-```powershell
-# API terminal
-$env:SIMULATION_WORKER_ENABLED = "false"
-uv run uvicorn main:app --reload
-```
-
-```powershell
-# Worker terminal
-uv run python worker.py
-```
-
-### 3. Start the frontend
-
-```powershell
+# Terminal 2 — Frontend
 cd frontend
-npm ci --cache .npm-cache --no-audit --no-fund
+npm ci --no-audit --no-fund
 npm run dev
 ```
 
-Frontend: `http://localhost:3000`
+Frontend runs at http://localhost:3000 and API at http://127.0.0.1:8000.
 
-The frontend defaults to port 8000 on the browser's current hostname. Set
-`NEXT_PUBLIC_API_URL` in ignored `frontend/.env.local` when using another API
-origin.
+---
 
-## Verification
+## Deployment, CI/CD & monitoring
 
-Backend:
+### GitHub Actions pipelines
+- **[ci.yml](.github/workflows/ci.yml):** Runs on pull requests, pushes to `main`, and `workflow_dispatch`. Executes backend Ruff lint/format, full pytest suite including disposable PostgreSQL 17 migration & concurrency tests, Compose/Vercel/monitoring config validation, backend Docker build, frontend unit & live isolated API integration tests, ESLint, `tsc --noEmit`, Next.js build, and frontend Docker build. Uses mocked AI adapters (zero Tokens.bd spend).
+- **[staging.yml](.github/workflows/staging.yml):** Builds and pushes lowercase `ghcr.io/<owner>/<repo>` SHA-tagged backend and frontend images on pushes to `main`, and deploys to `environment: staging` via `compose.staging.yaml` when `STAGING_DEPLOY_ENABLED=true` (with optional `--profile monitoring` when `STAGING_MONITORING_ENABLED=true`).
+- **[release.yml](.github/workflows/release.yml):** Approval-gated manual release workflow (`environment: production`) that promotes a verified SHA image tag after confirming staging verification, running migrations before restarting services.
+
+### Single-project Vercel deployment
+Root [vercel.json](vercel.json) configures **Vercel Services** to host both
+`frontend/` (Next.js at `/`) and `backend/` (FastAPI `vercel_app:app` at
+`/backend/:path*`) on the same origin (avoiding cross-site cookie issues):
+- Set `NEXT_PUBLIC_API_URL=/backend`, `CORS_ORIGINS=["https://<your-domain>"]`, `SESSION_COOKIE_SECURE=true`, `SESSION_COOKIE_SAMESITE=lax`, `SIMULATION_WORKER_ENABLED=false`, plus Supabase and Tokens.bd secrets in Vercel Environment Variables.
+- Because Vercel serverless functions do not run persistent `while True` loops, run `backend/worker.py` against the same Supabase `DATABASE_URL` (on a container host or locally during demos) to process queued simulation and optional-AI jobs.
+
+### Smoke checks & operational runbook
+Run a non-destructive smoke check against local or staging APIs (never spends Tokens.bd credits):
 
 ```powershell
 cd backend
-uv run pytest -q
-uv run ruff check .
-uv run ruff format --check .
+$env:BUYORA_SMOKE_API_URL = "http://127.0.0.1:8000"
+uv run python scripts/check_stage3_smoke.py
 ```
 
-Frontend:
+See [AB4 operations, monitoring, backup/restore & rollback runbook](backend/docs/operations-ab4.md)
+for full Prometheus/Grafana security guidance, `pg_dump` / `pg_restore` drills,
+migration safety, and SHA image rollback steps.
+
+---
+
+## Verification
 
 ```powershell
+# Backend (310 tests: 306 standard + 4 opt-in PostgreSQL 17 migration/concurrency tests)
+cd backend
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest -q
+
+# Frontend (37 unit tests + 1 live isolated FastAPI integration test)
 cd frontend
 npm test
 npm run test:integration
@@ -278,104 +216,25 @@ npx tsc --noEmit
 npm run build
 ```
 
-At the current Phase 1 handoff, the automated result is 146 passing backend
-tests, 37 passing frontend unit tests, one passing isolated live API integration
-test, clean Ruff/ESLint/TypeScript checks and a successful production build.
+---
 
-## Team and Phase 1 ownership
+## Team ownership (Phase 2 sequential handover)
 
-| Member | GitHub | Phase 1 ownership and contribution |
-| --- | --- | --- |
-| **Sumaiya Rahman Soma** | [@srs4929](https://github.com/srs4929) | Core backend: schema conventions, authentication, seller ownership, products, product images, promotional posts, immutable post versions and migrations |
-| **Chowdhury Shafahid Rahman** | [@Shafahid](https://github.com/Shafahid) | Frontend and integration: Next.js workspace, authentication flow, product/post screens, API client/state integration, simulation/report UI, history, comparison and responsive presentation |
-| **H. M. Mehedi Hasan** | [@Mehedi26696](https://github.com/Mehedi26696) | AI simulation: persona catalog/adaptation, trust-signal detection, seven-dimension scoring, Tokens.bd/LiteLLM evaluator, deterministic fallback, objections, recommendations and caption revision |
-| **Abu Bakar** | [@abs-Futy7](https://github.com/abs-Futy7) | Simulation and report backend: durable jobs, persisted progress, 5/10/20/30 validation, bounded worker orchestration, retries, interruption recovery, usage safeguards, immutable report APIs, search/filter, comparison, integration tests and operational documentation |
+| Stage | Member | GitHub | Phase 2 ownership |
+| :---: | --- | --- | --- |
+| **1** | **Sumaiya Rahman Soma** | [@srs4929](https://github.com/srs4929) | Schema extensions (`0012`–`0017`), private image/competitor/platform APIs, quotas, security & contracts |
+| **2** | **H. M. Mehedi Hasan** | [@Mehedi26696](https://github.com/Mehedi26696) | 30-persona diversity, Gemini 3.8 Flash vision, grounded market insights, multi-platform AI & optional-AI queue (`0018`) |
+| **3** | **Abu Bakar** | [@abs-Futy7](https://github.com/abs-Futy7) | Advanced analytics & comparison APIs, Bangla-capable PDF export, Docker/Compose, GitHub Actions CI/staging/release, Prometheus/Grafana monitoring, smoke tooling & Vercel config |
+| **4** | **Chowdhury Shafahid Rahman** | [@Shafahid](https://github.com/Shafahid) | Final Phase 2 frontend screens (image, competitor/platform, analytics/PDF UI), accessibility & E2E verification |
 
-GitHub contributor activity is also available on the
-[repository contributors page](https://github.com/Shafahid/CSE-4113-Buyora/graphs/contributors).
-
-## Phase 2 delivery status
-
-AB1/AB2 reporting, analytics and PDF work is implemented on the current feature
-branch, with backend tests passing. AB3 now includes Docker Compose for local
-full-stack development, container builds, GitHub Actions CI and an opt-in GHCR
-staging deployment workflow. A live staging deployment still requires the
-team's chosen host, DNS/TLS/reverse proxy and GitHub staging configuration.
-
-### Run the full stack with Docker Desktop
-
-Install Docker Desktop with Compose v2, then from the repository root:
-
-```powershell
-Copy-Item .env.compose.example .env.compose
-docker compose --env-file .env.compose up --build
-```
-
-Open `http://localhost:3001` and `http://localhost:8000/docs`. Compose starts
-PostgreSQL, applies Alembic migrations, then starts the FastAPI API, separate
-simulation/optional-AI worker and Next.js frontend. The default database and
-password are for local use only. Configure real provider and private Storage
-secrets only in the ignored `.env.compose`; never commit it. To stop services,
-run `docker compose --env-file .env.compose down`. `down -v` also removes the
-local PostgreSQL data volume.
-
-### Continuous integration and staging
-
-`.github/workflows/ci.yml` runs Ruff, pytest (including isolated PostgreSQL
-migration tests), frontend tests, ESLint, TypeScript, production build and
-container builds for pull requests and pushes to `main`. It uses mocked model
-calls and no paid AI credentials.
-
-`.github/workflows/staging.yml` publishes versioned backend and frontend images
-to GitHub Container Registry on merges to `main`. To enable its SSH deployment,
-configure repository variable `STAGING_DEPLOY_ENABLED=true`, plus variables
-`STAGING_HOST`, `STAGING_USER`, `STAGING_PATH` and `STAGING_API_URL`. Add secrets
-`STAGING_SSH_KEY` and `STAGING_GHCR_TOKEN` (read-package access on the staging
-host). Prepare the host with Docker Compose, a protected `.env.staging` file at
-`STAGING_PATH`, and a TLS reverse proxy. The staging environment should require
-review before deployment. The pipeline deploys migrations before restarting
-services; production deployment is intentionally not configured here.
-
-See [AB3 backend/container operations](backend/README.md#docker-compose-and-ci-staging-ab3)
-for service details and [frontend Docker notes](frontend/README.md#docker-build-and-compose-ab3).
-
-## Remaining future work
-
-1. **Realistic and diverse buyer personas**
-   Make AI buyer personas more realistic, diverse and dynamic across age groups,
-   shopping behavior, budgets and customer preferences. Expand the built-in
-   catalog and improve contextual persona generation without stereotyping.
-
-2. **Advanced analytics and reporting**
-   Add deeper buyer-behavior analysis, audience segmentation, trust analysis,
-   purchase-intention insights and richer longitudinal comparison reports.
-
-3. **Product image analysis**
-   Use AI to evaluate product-image quality, visual attractiveness, product
-   presentation and promotional effectiveness.
-
-4. **Competitor and market analysis**
-   Analyze similar-product pricing, promotional strategies and market trends to
-   provide better evidence-backed recommendations to sellers.
-
-5. **Multi-platform content optimization**
-   Generate and evaluate platform-specific promotional captions and
-   recommendations for Facebook, Instagram, TikTok and WhatsApp.
-
-6. **Cloud deployment and DevOps**
-   The local containers, CI and configurable staging workflow are in place.
-   Remaining work includes connecting the team's staging host, monitoring,
-   backup/restore drills and production release controls.
-
-Additional production work includes profile editing, password recovery,
-accessibility testing, deployed cookie/CORS validation, database backup drills,
-cost monitoring and security hardening.
+---
 
 ## Documentation
 
-- [Product requirements](docs/PRODUCT_REQUIREMENTS_DOCUMENT.md)
-- [Phase 1 member tasks](docs/Buyora_Phase_1_Member_Tasks.md)
-- [Backend setup and APIs](backend/README.md)
-- [Frontend setup and integration](frontend/README.md)
-- [AI implementation and scoring rubric](backend/docs/ai-simulation.md)
-- [Simulation jobs, reports and recovery](backend/docs/simulation-reports.md)
+- [Phase 2 sequential handover plan](docs/Buyora_Phase_2_Sequential_Handover_README.md)
+- [Phase 2 API contract](docs/phase2/API_CONTRACT.md) · [Data model](docs/phase2/DATA_MODEL.md) · [AI outputs](docs/phase2/AI_OUTPUTS.md) · [OpenAPI spec](docs/phase2/openapi.json)
+- Stage handoffs: [01 Shoma → Mehdi](docs/phase2/handoffs/01-shoma-to-mehdi.md) · [02 Mehdi → Abu Bakar](docs/phase2/handoffs/02-mehdi-to-abu-bakar.md) · [03 Abu Bakar → Shafayet](docs/phase2/handoffs/03-abu-bakar-to-shafayet.md)
+- [AB4 operations, monitoring & recovery runbook](backend/docs/operations-ab4.md)
+- [Backend setup and APIs](backend/README.md) · [Frontend setup and integration](frontend/README.md)
+- [AI implementation and scoring rubric](backend/docs/ai-simulation.md) · [Simulation jobs and reports](backend/docs/simulation-reports.md)
+- [Product requirements](docs/PRODUCT_REQUIREMENTS_DOCUMENT.md) · [Phase 1 member tasks](docs/Buyora_Phase_1_Member_Tasks.md)
