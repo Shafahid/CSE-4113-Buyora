@@ -9,19 +9,32 @@ seller IDs, job IDs, prompts and provider secrets are never metric labels.
 
 - `GET /api/v1/health/live` checks that the API process is responding.
 - `GET /api/v1/health/ready` checks PostgreSQL with `SELECT 1`.
+- `GET /api/v1/health/status` returns aggregate durable queue counts
+  (`simulation`, `persona_adaptation`, `optional_ai`) and active optional-AI
+  worker capabilities without exposing seller IDs, job IDs, or database details.
 - `GET /metrics` is disabled by default for direct backend runs. Set
-  `METRICS_ENABLED=true` to expose Prometheus metrics. Local Compose enables it.
+  `METRICS_ENABLED=true` to expose Prometheus metrics. Local Compose enables it
+  and refreshes queue gauges on scrape so queue depth stays visible even if a
+  standalone worker stops.
 - The separate worker serves metrics on port `9101` inside the Compose network.
   Do not publish this port to the public host network.
 - API metrics include request counts/duration by route template, status, and
-  method. Worker metrics include durable simulation and optional-AI queue counts,
-  fresh AI-worker capabilities, AI calls/tokens/latency, failed worker loops,
-  failed optional AI jobs, stale competitor evidence and PDF export outcomes.
+  method. Worker metrics include durable simulation, persona-adaptation, and
+  optional-AI queue counts, fresh AI-worker capabilities, AI calls/tokens/latency,
+  provider-reported cost, failed worker loops, image-analysis and optional-AI
+  failures, stale competitor evidence and PDF export outcomes.
 - Cost is counted only when the provider reports it; missing prices are not
   estimated. The report API's saved usage remains the source for per-report
   usage details.
 - Logs are JSON on stdout. They use route templates and fixed error categories,
   and omit request/response bodies, query parameters and exception contents.
+- Production releases use `.github/workflows/release.yml` with GitHub
+  Environment `production` approval rules to promote a verified SHA image
+  without rebuilding untested code.
+- Local and staging smoke checks can be run without spending Tokens.bd credits
+  via `uv run python scripts/check_stage3_smoke.py` (set `BUYORA_SMOKE_API_URL`,
+  and optionally `BUYORA_SMOKE_EMAIL` / `BUYORA_SMOKE_PASSWORD` in the shell
+  environment for authenticated report/analytics/PDF verification).
 
 The API's `/metrics` route must be private. In staging, scrape it from the
 Compose network and configure the public reverse proxy to deny requests to

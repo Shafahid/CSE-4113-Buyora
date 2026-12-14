@@ -3001,8 +3001,19 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or invalid session"
+          },
+          "404": {
+            "description": "Resource missing or inaccessible"
           }
-        }
+        },
+        "security": [
+          {
+            "SellerSession": []
+          }
+        ]
       }
     },
     "/reports/compare": {
@@ -3043,8 +3054,22 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or invalid session"
+          },
+          "404": {
+            "description": "Resource missing or inaccessible"
+          },
+          "403": {
+            "description": "Origin is not trusted"
           }
-        }
+        },
+        "security": [
+          {
+            "SellerSession": []
+          }
+        ]
       }
     },
     "/reports/{report_id}": {
@@ -3087,8 +3112,19 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or invalid session"
+          },
+          "404": {
+            "description": "Resource missing or inaccessible"
           }
-        }
+        },
+        "security": [
+          {
+            "SellerSession": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -3122,8 +3158,22 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or invalid session"
+          },
+          "404": {
+            "description": "Resource missing or inaccessible"
+          },
+          "403": {
+            "description": "Origin is not trusted"
           }
-        }
+        },
+        "security": [
+          {
+            "SellerSession": []
+          }
+        ]
       }
     },
     "/reports/{report_id}/analytics": {
@@ -3189,8 +3239,19 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or invalid session"
+          },
+          "404": {
+            "description": "Resource missing or inaccessible"
           }
-        }
+        },
+        "security": [
+          {
+            "SellerSession": []
+          }
+        ]
       }
     },
     "/reports/{report_id}/pdf": {
@@ -3231,8 +3292,19 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or invalid session"
+          },
+          "404": {
+            "description": "Resource missing or inaccessible"
           }
-        }
+        },
+        "security": [
+          {
+            "SellerSession": []
+          }
+        ]
       }
     },
     "/simulation-runs": {
@@ -3648,6 +3720,31 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/health/status": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Operational Status",
+        "description": "Expose aggregate queue counts and fresh worker capabilities without IDs.",
+        "operationId": "operational_status_api_v1_health_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatusResponse"
                 }
               }
             }
@@ -5077,6 +5174,45 @@
         },
         "type": "object",
         "title": "HealthResponse"
+      },
+      "HealthStatusResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "database": {
+            "type": "string",
+            "const": "ok",
+            "title": "Database",
+            "default": "ok"
+          },
+          "queues": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Queues"
+          },
+          "optional_ai_workers": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Optional Ai Workers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queues",
+          "optional_ai_workers"
+        ],
+        "title": "HealthStatusResponse"
       },
       "ImageAnalysisResult": {
         "properties": {
@@ -6813,6 +6949,14 @@
             "type": "array",
             "title": "Segments"
           },
+          "budget_segments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Budget Segments"
+          },
           "trust_signals": {
             "additionalProperties": {
               "additionalProperties": true,
@@ -6820,6 +6964,11 @@
             },
             "type": "object",
             "title": "Trust Signals"
+          },
+          "trust_breakdown": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Trust Breakdown"
           },
           "purchase_intent": {
             "anyOf": [
@@ -6831,6 +6980,11 @@
               }
             ]
           },
+          "purchase_intent_breakdown": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Purchase Intent Breakdown"
+          },
           "objection_groups": {
             "items": {
               "additionalProperties": true,
@@ -6838,6 +6992,14 @@
             },
             "type": "array",
             "title": "Objection Groups"
+          },
+          "information_gaps": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Information Gaps"
           },
           "recommendations": {
             "items": {
@@ -6909,9 +7071,13 @@
           "failed_count",
           "dimension_distributions",
           "segments",
+          "budget_segments",
           "trust_signals",
+          "trust_breakdown",
           "purchase_intent",
+          "purchase_intent_breakdown",
           "objection_groups",
+          "information_gaps",
           "recommendations",
           "optional_analyses",
           "created_at",
@@ -7006,6 +7172,34 @@
             },
             "type": "array",
             "title": "Rules Versions"
+          },
+          "completed_counts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Completed Counts"
+          },
+          "prompt_versions": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Prompt Versions"
+          },
+          "comparison_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Comparison Notes"
           }
         },
         "type": "object",
@@ -7016,7 +7210,10 @@
           "overall_score_difference",
           "simulation_label",
           "score_definition",
-          "rules_versions"
+          "rules_versions",
+          "completed_counts",
+          "prompt_versions",
+          "comparison_notes"
         ],
         "title": "ReportComparison"
       },

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from datetime import timedelta
 from uuid import uuid4
 
@@ -12,8 +13,11 @@ from app.core.persona_diversity import duplicate_perspectives
 from app.models import PersonaAdaptation, Product, User
 from app.schemas.execution import PERSONA_VERSION, PersonaAdaptResponse, PersonaProfile
 from app.services.llm import ModelFailure, model_identity
+from app.services.observability import record_ai_call
 from app.services.persona_engine import contextual_profiles, generate_variants
 from app.services.simulation_runs import digest, now, prepare_inputs
+
+logger = logging.getLogger(__name__)
 
 
 def owned_adaptation(db, job_id, seller_id):
@@ -213,6 +217,24 @@ async def execute_adaptation(factory, settings, job_id, token, inputs, evaluator
             await task
         except asyncio.CancelledError:
             pass
+    record_ai_call(
+        "persona_adaptation",
+        "fallback" if error else "success",
+        latency_ms=usage.get("latency_ms") if isinstance(usage, dict) else None,
+        input_tokens=usage.get("input_tokens") if isinstance(usage, dict) else None,
+        output_tokens=usage.get("output_tokens") if isinstance(usage, dict) else None,
+        cost_usd=usage.get("cost_usd") if isinstance(usage, dict) else None,
+    )
+    if error:
+        logger.warning(
+            "persona_adaptation_fallback",
+            extra={
+                "event_fields": {
+                    "event": "persona_adaptation_fallback",
+                    "error_code": error,
+                }
+            },
+        )
     await asyncio.to_thread(
         finish_adaptation, factory, job_id, token, result, usage, error
     )

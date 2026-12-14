@@ -73,6 +73,11 @@ services:
         condition: service_completed_successfully
     expose:
       - "9101"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9101/', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
 
   prometheus:
     image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}

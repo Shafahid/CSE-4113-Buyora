@@ -1,0 +1,27 @@
+{
+  "example_only": true,
+  "schema": "HealthStatusResponse",
+  "payload": {
+    "status": "ok",
+    "database": "ok",
+    "queues": {
+      "simulation": {
+        "queued": 0,
+        "running": 0,
+        "completed": 2
+      },
+      "persona_adaptation": {
+        "completed": 1
+      },
+      "optional_ai": {
+        "queued": 0,
+        "completed": 1
+      }
+    },
+    "optional_ai_workers": {
+      "image_analysis": 1,
+      "market_analysis": 1,
+      "platform_generation": 1
+    }
+  }
+}

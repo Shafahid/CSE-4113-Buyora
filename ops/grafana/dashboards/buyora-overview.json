@@ -4,7 +4,7 @@
   "tags": ["buyora", "staging"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "15s",
   "panels": [
     {
@@ -19,7 +19,7 @@
       "type": "timeseries",
       "title": "Worker queue depth",
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
-      "targets": [{"expr": "sum by (queue, status) (buyora_queue_jobs)", "legendFormat": "{{queue}} / {{status}}", "refId": "A"}]
+      "targets": [{"expr": "max by (queue, status) (buyora_queue_jobs)", "legendFormat": "{{queue}} / {{status}}", "refId": "A"}]
     },
     {
       "id": 3,
@@ -41,9 +41,29 @@
       "title": "Operational warnings and export failures (1h)",
       "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
       "targets": [
-        {"expr": "sum(increase(buyora_optional_ai_failures_total[1h]))", "legendFormat": "AI failures", "refId": "A"},
-        {"expr": "sum(increase(buyora_stale_competitor_evidence_warnings_total[1h]))", "legendFormat": "Stale competitor evidence", "refId": "B"},
-        {"expr": "sum(increase(buyora_pdf_exports_total{outcome=\"failed\"}[1h]))", "legendFormat": "PDF failures", "refId": "C"}
+        {"expr": "sum(increase(buyora_optional_ai_failures_total{kind=\"image_analysis\"}[1h]))", "legendFormat": "Image analysis failures", "refId": "A"},
+        {"expr": "sum(increase(buyora_optional_ai_failures_total[1h]))", "legendFormat": "All optional AI failures", "refId": "B"},
+        {"expr": "sum(increase(buyora_stale_competitor_evidence_warnings_total[1h]))", "legendFormat": "Stale competitor evidence", "refId": "C"},
+        {"expr": "sum(increase(buyora_pdf_exports_total{outcome=\"failed\"}[1h]))", "legendFormat": "PDF failures", "refId": "D"}
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "AI tokens and provider-reported USD cost (1h)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "targets": [
+        {"expr": "sum by (workflow, direction) (increase(buyora_ai_tokens_total[1h]))", "legendFormat": "{{workflow}} {{direction}} tokens", "refId": "A"},
+        {"expr": "sum by (workflow) (increase(buyora_ai_reported_cost_usd_total[1h]))", "legendFormat": "{{workflow}} reported USD", "refId": "B"}
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Fresh optional-AI worker capabilities",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "targets": [
+        {"expr": "max by (capability) (buyora_optional_ai_workers)", "legendFormat": "{{capability}}", "refId": "A"}
       ]
     }
   ],

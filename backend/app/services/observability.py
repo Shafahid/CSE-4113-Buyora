@@ -16,7 +16,7 @@ from prometheus_client import (
 )
 from sqlalchemy import func, select
 
-from app.models import AIJob, AIWorkerHeartbeat, SimulationRun
+from app.models import AIJob, AIWorkerHeartbeat, PersonaAdaptation, SimulationRun
 
 HTTP_REQUESTS = Counter(
     "buyora_http_requests_total",
@@ -81,19 +81,27 @@ OPTIONAL_WORKERS = Gauge(
     ("capability",),
 )
 
-_WORKFLOWS = {"simulation", "image_analysis", "market_analysis", "platform_generation"}
+_WORKFLOWS = {
+    "simulation",
+    "persona_adaptation",
+    "image_analysis",
+    "market_analysis",
+    "platform_generation",
+}
 _OUTCOMES = {"success", "fallback", "failed"}
 _QUEUE_STATUSES = {
     "queued",
     "running",
     "completed",
+    "partially_failed",
+    "fallback",
     "failed",
     "report_ready",
     "report_ready_partial",
     "interrupted",
 }
 _CAPABILITIES = {"image_analysis", "market_analysis", "platform_generation"}
-_QUEUES = {"simulation", "optional_ai"}
+_QUEUES = {"simulation", "persona_adaptation", "optional_ai"}
 
 
 class JsonLogFormatter(logging.Formatter):
@@ -210,32 +218,61 @@ def instrument_http(application) -> None:
             )
 
 
+def queue_snapshot(db) -> dict:
+    """Return aggregate durable queue and fresh optional-AI worker counts."""
+    simulation_counts = {
+        state: int(count)
+        for state, count in db.execute(
+            select(SimulationRun.status, func.count()).group_by(SimulationRun.status)
+        ).all()
+        if state in _QUEUE_STATUSES
+    }
+    adaptation_counts = {
+        state: int(count)
+        for state, count in db.execute(
+            select(PersonaAdaptation.status, func.count()).group_by(
+                PersonaAdaptation.status
+            )
+        ).all()
+        if state in _QUEUE_STATUSES
+    }
+    optional_counts = {
+        state: int(count)
+        for state, count in db.execute(
+            select(AIJob.status, func.count()).group_by(AIJob.status)
+        ).all()
+        if state in _QUEUE_STATUSES
+    }
+    heartbeats = db.scalars(
+        select(AIWorkerHeartbeat).where(
+            AIWorkerHeartbeat.updated_at > datetime.now(UTC) - timedelta(seconds=30)
+        )
+    ).all()
+    workers = {
+        capability: sum(capability in (row.capabilities or []) for row in heartbeats)
+        for capability in sorted(_CAPABILITIES)
+    }
+    return {
+        "queues": {
+            "simulation": simulation_counts,
+            "persona_adaptation": adaptation_counts,
+            "optional_ai": optional_counts,
+        },
+        "optional_ai_workers": workers,
+    }
+
+
 def refresh_queue_metrics(session_factory) -> None:
     """Refresh durable queue gauges; labels never include seller or job IDs."""
-    for queue in ("simulation", "optional_ai"):
+    for queue in ("simulation", "persona_adaptation", "optional_ai"):
         for state in _QUEUE_STATUSES:
             QUEUE_JOBS.labels(queue, state).set(0)
 
     with session_factory() as db:
-        simulation_counts = db.execute(
-            select(SimulationRun.status, func.count()).group_by(SimulationRun.status)
-        ).all()
-        optional_counts = db.execute(
-            select(AIJob.status, func.count()).group_by(AIJob.status)
-        ).all()
-        heartbeats = db.scalars(
-            select(AIWorkerHeartbeat).where(
-                AIWorkerHeartbeat.updated_at > datetime.now(UTC) - timedelta(seconds=30)
-            )
-        ).all()
+        snapshot = queue_snapshot(db)
 
-    for state, count in simulation_counts:
-        if state in _QUEUE_STATUSES:
-            QUEUE_JOBS.labels("simulation", state).set(count)
-    for state, count in optional_counts:
-        if state in _QUEUE_STATUSES:
-            QUEUE_JOBS.labels("optional_ai", state).set(count)
-    for capability in _CAPABILITIES:
-        OPTIONAL_WORKERS.labels(capability).set(
-            sum(capability in (row.capabilities or []) for row in heartbeats)
-        )
+    for queue, counts in snapshot["queues"].items():
+        for state, count in counts.items():
+            QUEUE_JOBS.labels(queue, state).set(count)
+    for capability, count in snapshot["optional_ai_workers"].items():
+        OPTIONAL_WORKERS.labels(capability).set(count)

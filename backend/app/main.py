@@ -25,6 +25,7 @@ from app.services.observability import (
     configure_logging,
     instrument_http,
     metrics_response,
+    refresh_queue_metrics,
 )
 from app.services.simulation_worker import worker_loop
 
@@ -94,6 +95,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             from fastapi import HTTPException
 
             raise HTTPException(status_code=404, detail="Not found")
+        factory = getattr(application.state, "session_factory", None)
+        if factory is not None:
+            with contextlib.suppress(Exception):
+                refresh_queue_metrics(factory)
         return metrics_response()
 
     original_openapi = application.openapi
@@ -118,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "/images",
                     "/market-analyses",
                     "/variants",
+                    "/reports",
                 )
             ):
                 continue

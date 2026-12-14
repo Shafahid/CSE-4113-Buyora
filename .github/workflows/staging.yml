@@ -10,15 +10,17 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/${{ github.repository }}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    outputs:
+      image_prefix: ${{ steps.meta.outputs.image_prefix }}
     steps:
       - uses: actions/checkout@v4
       - name: Normalize image namespace
-        run: echo "IMAGE_PREFIX=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+        id: meta
+        run: echo "image_prefix=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -29,16 +31,16 @@ jobs:
           context: ./backend
           push: true
           tags: |
-            ${{ env.IMAGE_PREFIX }}:${{ github.sha }}
-            ${{ env.IMAGE_PREFIX }}:latest
+            ${{ steps.meta.outputs.image_prefix }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image_prefix }}:latest
       - uses: docker/build-push-action@v6
         with:
           context: ./frontend
           push: true
           build-args: NEXT_PUBLIC_API_URL=${{ vars.STAGING_API_URL }}
           tags: |
-            ${{ env.IMAGE_PREFIX }}-frontend:${{ github.sha }}
-            ${{ env.IMAGE_PREFIX }}-frontend:latest
+            ${{ steps.meta.outputs.image_prefix }}-frontend:${{ github.sha }}
+            ${{ steps.meta.outputs.image_prefix }}-frontend:latest
 
   deploy:
     needs: publish
@@ -60,7 +62,7 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.STAGING_GHCR_TOKEN }}
           GHCR_USER: ${{ github.actor }}
-          IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
+          IMAGE_PREFIX: ${{ needs.publish.outputs.image_prefix }}
           IMAGE_TAG: ${{ github.sha }}
           STAGING_PATH: ${{ vars.STAGING_PATH }}
           STAGING_MONITORING_ENABLED: ${{ vars.STAGING_MONITORING_ENABLED }}

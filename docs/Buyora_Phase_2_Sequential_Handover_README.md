@@ -219,50 +219,52 @@ Points are **planning estimates**, not a measure of hours or actual completed wo
 **Rule:** Use stable backend/AI schemas, and test reporting APIs using fixtures without requiring the final Phase 2 UI.  
 **Primary ownership:** analytics/reporting service layer, PDF generator, Docker files, GitHub Actions, staging, operational documentation.
 
+**Implementation evidence (2026-12-14):** 306 backend tests passed (4 opt-in disposable PostgreSQL checks run in CI), Ruff lint/format passed across 139 Python files, and frontend tests (37 unit + 1 live isolated API integration), ESLint, TypeScript (`tsc --noEmit`), and Next.js production build passed on branch `feature/ab1-ab2-analytics-pdf`. See [Abu Bakar handoff](phase2/handoffs/03-abu-bakar-to-shafayet.md) and [AB4 operations runbook](../backend/docs/operations-ab4.md). PR merge to `main`, live staging host/URL provisioning, live backup/restore drill, and Shafayet acceptance remain pending.
+
 ### AB1. Advanced analytics and comparative reporting — **8 points**
 
-- [ ] Calculate per-persona score distributions and category/behavior groupings.
-- [ ] Analyze trust, purchase intention, common objections and recurring information gaps.
-- [ ] Compare two completed reports with explicit score definitions, scoring versions and different persona counts.
-- [ ] Persist optional image and competitor findings in immutable report snapshots with sources and analysis dates.
-- [ ] Label simulation values as **AI-simulated**, not actual customer statistics.
-- [ ] Add authenticated, paginated report/analytics APIs with secure user ownership.
-- [ ] Implement deterministic aggregation unit tests and partial/failed persona scenarios.
-- [ ] Provide documented JSON examples for Shafayet's final UI.
+- [x] Calculate per-persona score distributions and category/behavior groupings.
+- [x] Analyze trust, purchase intention, common objections and recurring information gaps.
+- [x] Compare two completed reports with explicit score definitions, scoring versions and different persona counts.
+- [x] Persist optional image and competitor findings in immutable report snapshots with sources and analysis dates.
+- [x] Label simulation values as **AI-simulated**, not actual customer statistics.
+- [x] Add authenticated, paginated report/analytics APIs with secure user ownership.
+- [x] Implement deterministic aggregation unit tests and partial/failed persona scenarios.
+- [x] Provide documented JSON examples for Shafayet's final UI.
 
 ### AB2. Downloadable PDF reports — **5 points**
 
-- [ ] Generate PDF with product/post summary, persona scores, objections, trust and purchase-intent insights, and recommendations.
-- [ ] Include image analysis and competitor comparisons **only when available**, including data provenance.
-- [ ] Include methodology/model versions, dates, simulation disclaimers, and readable Bangla text when supported.
-- [ ] Implement authenticated download endpoint with reliable filenames and error handling.
-- [ ] Test long captions, missing optional findings, cross-user access, and PDF rendering.
+- [x] Generate PDF with product/post summary, persona scores, objections, trust and purchase-intent insights, and recommendations.
+- [x] Include image analysis and competitor comparisons **only when available**, including data provenance.
+- [x] Include methodology/model versions, dates, simulation disclaimers, and readable Bangla text when supported.
+- [x] Implement authenticated download endpoint with reliable filenames and error handling.
+- [x] Test long captions, missing optional findings, cross-user access, and PDF rendering.
 
 ### AB3. Docker, CI/CD, staging deployment — **7 points**
 
-- [ ] Containerize Next.js frontend, FastAPI backend, and separate simulation worker.
-- [ ] Provide a local Compose setup and documented environment-variable names.
-- [ ] Integrate the existing Supabase PostgreSQL configuration without committing credentials.
-- [ ] Create GitHub Actions: frontend lint/test/build; backend Ruff/pytest; migration/integration checks on disposable PostgreSQL.
-- [ ] Use mocked AI calls in routine CI rather than consuming paid Tokens.bd tokens.
-- [ ] Build versioned images, deploy to staging after `main` merges, and require approval for production releases.
-- [ ] Verify existing Phase 1 frontend and all new APIs are accessible from staging.
+- [x] Containerize Next.js frontend, FastAPI backend, and separate simulation worker.
+- [x] Provide a local Compose setup and documented environment-variable names.
+- [x] Integrate the existing Supabase PostgreSQL configuration without committing credentials.
+- [x] Create GitHub Actions: frontend lint/test/build; backend Ruff/pytest; migration/integration checks on disposable PostgreSQL.
+- [x] Use mocked AI calls in routine CI rather than consuming paid Tokens.bd tokens.
+- [x] Build versioned images, deploy to staging after `main` merges, and require approval for production releases.
+- [ ] Verify existing Phase 1 frontend and all new APIs are accessible from staging. *(Requires team-provisioned staging host/URL; local smoke script `backend/scripts/check_stage3_smoke.py` ready.)*
 
 ### AB4. Monitoring, reliability & handover — **5 points**
 
-- [ ] Add health checks, structured application logs, worker failure/queue visibility, and AI cost/latency counters.
-- [ ] Monitor image-analysis failures, stale competitor data warnings and PDF-export errors.
-- [ ] Establish secrets management, backup/restore verification, migration safety and rollback guidance.
-- [ ] Test a staged failed AI call, a worker retry, and a complete report export.
-- [ ] Deliver a stable staging URL, OpenAPI docs, report fixtures and a UI integration checklist to Shafayet.
+- [x] Add health checks, structured application logs, worker failure/queue visibility, and AI cost/latency counters.
+- [x] Monitor image-analysis failures, stale competitor data warnings and PDF-export errors.
+- [x] Establish secrets management, backup/restore verification, migration safety and rollback guidance.
+- [x] Test a staged failed AI call, a worker retry, and a complete report export.
+- [ ] Deliver a stable staging URL, OpenAPI docs, report fixtures and a UI integration checklist to Shafayet. *(OpenAPI docs, report fixtures, generated frontend types, and UI integration checklist delivered in `docs/phase2/handoffs/03-abu-bakar-to-shafayet.md`; live staging URL pending host provisioning.)*
 
 **Stage 3 handover package → Shafayet**
 
 - [ ] All Abu Bakar PRs merged into `main` and automated tests green.
-- [ ] Advanced analytics and PDF endpoints tested with real database fixtures.
-- [ ] Staging API URL, auth method, documented CORS and test accounts/fixtures available securely.
-- [ ] OpenAPI schema and sample success/error responses for every screen.
-- [ ] CI/CD, Docker and recovery documentation working against the **current** frontend.
+- [x] Advanced analytics and PDF endpoints tested with real database fixtures.
+- [ ] Staging API URL, auth method, documented CORS and test accounts/fixtures available securely. *(Auth, CORS, and fixtures documented; live staging URL and test account pending host provisioning.)*
+- [x] OpenAPI schema and sample success/error responses for every screen.
+- [x] CI/CD, Docker and recovery documentation working against the **current** frontend.
 
 **Handover acceptance:** Shafayet can implement the complete final frontend against an existing staging API without asking the other three members to invent or rename endpoints.
 

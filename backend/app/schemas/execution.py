@@ -271,6 +271,9 @@ class ReportComparison(BaseModel):
     simulation_label: str
     score_definition: str
     rules_versions: list[str]
+    completed_counts: list[int]
+    prompt_versions: list[str | None]
+    comparison_notes: list[str]
 
 
 class ReportDimensionDistribution(BaseModel):
@@ -296,9 +299,13 @@ class ReportAnalytics(BaseModel):
     failed_count: int
     dimension_distributions: dict[str, ReportDimensionDistribution]
     segments: list[dict]
+    budget_segments: list[dict]
     trust_signals: dict[str, dict]
+    trust_breakdown: dict
     purchase_intent: ReportDimensionDistribution | None
+    purchase_intent_breakdown: dict
     objection_groups: list[dict]
+    information_gaps: list[dict]
     recommendations: list[dict]
     optional_analyses: dict
     created_at: datetime

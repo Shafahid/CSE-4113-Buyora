@@ -25,6 +25,14 @@ groups:
         annotations:
           summary: Buyora has queued work but no running jobs
 
+      - alert: BuyoraImageAnalysisFailures
+        expr: sum(increase(buyora_optional_ai_failures_total{kind="image_analysis"}[10m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Product image analysis jobs have failed in the last 10 minutes
+
       - alert: BuyoraOptionalAiFailures
         expr: sum(increase(buyora_optional_ai_failures_total[10m])) > 0
         for: 0m

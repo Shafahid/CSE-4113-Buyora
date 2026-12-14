@@ -1,0 +1,39 @@
+{
+  "properties": {
+    "status": {
+      "const": "ok",
+      "default": "ok",
+      "title": "Status",
+      "type": "string"
+    },
+    "database": {
+      "const": "ok",
+      "default": "ok",
+      "title": "Database",
+      "type": "string"
+    },
+    "queues": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "title": "Queues",
+      "type": "object"
+    },
+    "optional_ai_workers": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Optional Ai Workers",
+      "type": "object"
+    }
+  },
+  "required": [
+    "queues",
+    "optional_ai_workers"
+  ],
+  "title": "HealthStatusResponse",
+  "type": "object"
+}
