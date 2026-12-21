@@ -31,7 +31,8 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body>
+      {/* Extensions such as Grammarly add body attributes before React hydrates. */}
+      <body suppressHydrationWarning>
         <a href="#main-content" className="skip-link">
           Skip to content
         </a>

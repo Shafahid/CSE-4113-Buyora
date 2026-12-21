@@ -31,6 +31,7 @@ import {
 } from "./ui";
 import { ReactionMap } from "./reaction-map";
 import { PrintReport } from "./print-report";
+import { AdvancedReport, ReportPdfDownload } from "./advanced-report";
 
 const tabs = [
   "Overview",
@@ -38,6 +39,7 @@ const tabs = [
   "Spread simulation",
   "Buyer comments",
   "Improve your post",
+  "Advanced analytics",
 ];
 export function ReportView({
   id,
@@ -224,22 +226,15 @@ export function ReportView({
           <Icon name="download" size={16} />
           Export report
         </button>
-        <button className="button secondary" onClick={() => window.print()}>
+        {r.source === "server" ? <ReportPdfDownload id={r.id} /> : <button className="button secondary" onClick={() => window.print()}>
           <Icon name="file" size={16} />
           Print / Save PDF
-        </button>
+        </button>}
         <button className="button primary" onClick={() => rerun()}>
           <Icon name="refresh" size={16} />
           Run fresh simulation
         </button>
       </PageHeading>
-      <Notice>
-        {r.language === "bn"
-          ? "এটি নমুনা সিমুলেশন। প্রতিক্রিয়া, স্কোর ও পরামর্শ আসল ক্রেতার মতামত বা নিশ্চিত পূর্বাভাস নয়।"
-          : r.source === "server"
-            ? "Saved simulated perspectives. These are fictional buyer assessments, not actual customer feedback or guaranteed sales predictions."
-            : "A simulated perspective, not a prediction. These are illustrative demo scores and fictional buyer reactions, not actual customer feedback."}
-      </Notice>
       {fallbackCount > 0 && <Notice tone="warning">{fallbackCount} of {complete.length} completed perspectives use a rule-based fallback because AI evaluation was unavailable or a spending limit was reached. Their scores are included in this assessment and marked below.</Notice>}
       <section className="report-coverage panel" aria-label="Assessment coverage">
         <div>
@@ -285,6 +280,7 @@ export function ReportView({
         tabIndex={0}
         className="report-tab-panel"
       >
+        {tab === 5 && (r.source === "server" ? <AdvancedReport key={r.id} id={r.id} postId={r.post.id} version={run?.updated_at} /> : <Notice>Advanced analytics are available for saved server simulations. Your illustrative report remains available in the other tabs.</Notice>)}
         {tab === 0 && (
           <>
             <section className="verdict-panel">
@@ -518,10 +514,6 @@ export function ReportView({
                   </article>
                 ))}
             </div>
-            <Notice>
-              Overall fit is the arithmetic mean of interest, relevance, value,
-              price fit, trust, clarity, and purchase intent. {r.source === "server" ? "Scores use the saved input and versioned rubric. Rule-based fallback assessments are labeled; failed evaluations are excluded." : "Placeholder scores are generated from caption completeness and sample persona preferences."}
-            </Notice>
           </>
         )}
         {tab === 2 && (

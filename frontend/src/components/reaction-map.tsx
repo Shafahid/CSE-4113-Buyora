@@ -725,6 +725,12 @@ export function ReactionMap({
           )}
         </div>
       )}
+      {!compact && <details className="feature-section"><summary>View the illustrative spread as a table</summary>
+        <div className="feature-table-wrap" role="region" aria-label="Scrollable results table" tabIndex={0}><table className="feature-table"><caption>Fictional viewers at the current playback step. This does not estimate actual reach or sales.</caption><thead><tr><th>Viewer</th><th>Persona perspective</th><th>Current state</th><th>Simulated comment</th></tr></thead><tbody>{spread.viewers.map((viewer) => {
+          const state = viewerState(viewer, tick);
+          return <tr key={viewer.id}><th scope="row">{viewer.id}</th><td>{viewer.reaction.persona.role}</td><td>{stateLabels[state]}</td><td>{state === "unreached" || state === "viewing" ? "No reaction yet" : viewer.reaction.comment}</td></tr>;
+        })}</tbody></table></div>
+      </details>}
       <p className={styles.disclosure}>
         <Icon name="info" size={12} />
         Illustrative spread using{" "}

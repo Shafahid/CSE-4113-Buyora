@@ -73,6 +73,17 @@ def test_readiness_executes_database_query_and_disposes_engine(application) -> N
     disposed.assert_called_once()
 
 
+def test_browser_clients_can_read_pdf_filenames_and_ai_retry_delays(application):
+    app, _ = application
+    origin = app.state.settings.cors_origins[0]
+    with TestClient(app) as client:
+        response = client.get("/", headers={"Origin": origin})
+    assert response.headers["access-control-allow-origin"] == origin
+    exposed = response.headers["access-control-expose-headers"].lower()
+    assert "content-disposition" in exposed
+    assert "retry-after" in exposed
+
+
 def test_readiness_failure_is_503_without_connection_details(application) -> None:
     app, _ = application
     session = Mock()

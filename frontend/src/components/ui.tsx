@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { Persona, Product } from "@/lib/demo-data";
+import { SimulationLink } from "./simulation-link";
 
 const paths: Record<string, string> = {
   arrow: "M4 12h16m-6-6 6 6-6 6",
@@ -155,6 +156,11 @@ export function ButtonLink({
   secondary?: boolean;
   className?: string;
 }) {
+  if (href === "/simulate") return (
+    <SimulationLink className={`button ${secondary ? "secondary" : "primary"} ${className}`}>
+      {children}
+    </SimulationLink>
+  );
   return (
     <Link
       className={`button ${secondary ? "secondary" : "primary"} ${className}`}

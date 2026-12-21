@@ -2,19 +2,14 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { updateDemo } from "@/lib/store";
+import { resetSimulationStep } from "@/lib/store";
 
-export function SimulationLink({ children }: { children: ReactNode }) {
+export function SimulationLink({ children, className = "button primary" }: { children: ReactNode; className?: string }) {
   return (
     <Link
       href="/simulate"
-      className="button primary"
-      onNavigate={() =>
-        updateDemo((state) => ({
-          ...state,
-          draft: { ...state.draft, step: 0 },
-        }))
-      }
+      className={className}
+      onNavigate={resetSimulationStep}
     >
       {children}
     </Link>

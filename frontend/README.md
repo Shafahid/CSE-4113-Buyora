@@ -2,6 +2,10 @@
 
 Buyora helps Bangladeshi social commerce sellers explore buyer reactions before publishing a promotional post. The Next.js workspace integrates with the FastAPI backend for catalog management and saved AI simulations.
 
+The workspace and API sections below describe the frontend architecture.
+The [Stage 4 handoff](../docs/phase2/handoffs/04-shafayet-to-release.md)
+records the final integration, demo flow, and verification.
+
 ## Phase 1 frontend overview
 
 The frontend provides the complete authenticated seller workspace from product
@@ -16,10 +20,58 @@ setup to saved-report review:
 | Reports | Server-backed detail, history, search/filter, delete, comparison, dashboard summaries and print/PDF |
 | Safety | Fictional-simulation labels, unavailable-score handling and separation of demo data from seller data |
 
-The backend accepts Quick 5, Standard 10, Deep 20 and Extended 30 modes. The
-current frontend still uses editable/custom persona selection and the committed
-built-in catalog contains 11 profiles, so a complete named four-mode selector
-and 30-template browser remain future integration work.
+The simulation wizard loads the backend's 30-persona catalog and offers Quick 5,
+Standard 10, Deep 20 and Extended 30 presets alongside editable custom selection.
+Opening simulation setup always starts at Step 1, Product & post, while keeping
+the draft's contents. Explicit saved-run links still resume their selected run.
+
+The public landing page checks `/me` using the existing HttpOnly session cookie.
+Its header and footer show account settings for signed-in visitors and sign-in /
+registration links for guests. Identity is rechecked on tab focus or visibility
+changes. A failed connection offers retry rather than claiming the user signed
+out. The backend's current session lifetime is seven days.
+
+The workspace header provides Sign out beside the theme toggle on every page.
+Settings focuses on profile and preferences; the sidebar contains navigation
+and account links without the promotional card.
+
+## Phase 2 frontend
+
+- Open a saved product for photo analysis and history. The product editor also
+  supports replacing a saved photo without losing its earlier analysis history.
+- `/market` manages dated competitor observations, source references and grounded
+  market comparisons, including missing/insufficient evidence states.
+- `/platforms` generates, previews, copies and saves separate Facebook, Instagram,
+  TikTok and WhatsApp content variants with origin badges and revision history.
+- The simulation wizard can attach completed photo and market findings to an
+  immutable report snapshot. Attachments participate in saved-result matching.
+- The active simulation shows each selected buyer as a node in a live 3D
+  network. Names and statuses stay visible. Hover or use keyboard focus to read
+  a completed comment, or select a buyer to open their details. The buyer
+  list also works without WebGL.
+- Saved reports have an Advanced analytics tab and authenticated PDF download.
+  `/compare` uses server comparison rules and displays count/version warnings;
+  older browser-only demo comparisons remain available when there are no server reports.
+
+The landing page compares the Free, Starter, Growth, and Business plans in
+BDT. The pricing section is informational. Checkout and plan limits are
+outside the current implementation.
+
+Stage 4 is implemented locally on `feat/phase2-frontend`. See
+[Shafayet's Stage 4 handoff](../docs/phase2/handoffs/04-shafayet-to-release.md)
+for the demo, local verification, and pending release checks.
+
+Run browser tests after installing backend dependencies with `uv sync --locked`:
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright builds a test frontend on port 3013 and starts an isolated fake-AI API
+on port 8013. It uses temporary data and does not call paid providers. Desktop
+and mobile projects are included in CI; reports/screenshots go in ignored
+`playwright-report/` and `test-results/` directories.
 
 ## Current integration
 
@@ -73,9 +125,9 @@ The example backend environment now has valid local cookie defaults and placehol
 
 - `src/lib/api-schema.ts` is generated from the current FastAPI OpenAPI schemas. Regenerate from `backend/` with `uv run python scripts/export_frontend_contract.py`; this does not connect to the database.
 - `api-client.ts` handles cookies, JSON/multipart requests, timeouts, network failures, 204 responses and API errors. FastAPI 422 errors retain field paths; 401 responses invalidate the workspace session.
-- `auth-api.ts`, `catalog-api.ts` and `simulation-api.ts` contain typed endpoint calls. They cover `/auth/*`, `/me`, `/products/*`, `/posts/*`, `/simulations/*`, `/personas/*`, `/persona-adaptations`, `/simulation-runs/*` and `/reports/*`; only health uses `/api/v1`.
+- `auth-api.ts`, `catalog-api.ts`, `simulation-api.ts` and `api.ts` contain typed endpoint calls, including optional analyses, competitor evidence, platform variants, advanced analytics and binary PDF downloads. Only health uses `/api/v1`.
 - `api-adapters.ts` maps numeric server IDs to UI strings, decimal prices to numbers, features/hashtags to arrays, nulls to UI strings, and backend policy/CTA names to the existing controls.
-- `store.ts` loads seller-owned active and archived products, signed image details, posts and saved versions. Successful mutations update the shared snapshot used by all screens. Loading and session generations prevent an old account's results from entering a new account's workspace.
+- `store.ts` fetches product lists and saved simulations in parallel and publishes the dashboard overview first. Photo references and post histories load afterward; editors wait for `catalogReady` so incomplete details cannot be edited. Version responses supply the latest post content without an extra detail request per post. Concurrent refreshes share one request, and rechecking the same signed-in identity preserves the loaded cache. Loading/session generations and mutation revisions prevent stale results from replacing newer work or another account's data.
 - Saved post revisions contain all content fields. Any content change creates a server version; unchanged saves do not. Existing posts cannot move between products. Restoring history copies saved content into a new revision.
 - Product details and photos are separate API operations. If a photo fails after details save, the editor retains the saved product ID and reports partial success so retrying does not create another product. A network failure after a server commits but before its response arrives is inherently ambiguous; refresh before retrying a creation if unsure.
 - Product details supply image URLs that expire after five minutes. Workspace data refreshes on focus and every four minutes while visible. Duplication copies details without photos.
@@ -111,7 +163,7 @@ The seven assessment scores are Interest, Relevance, Value, Price fit, Trust, Cl
 
 Public routes: `/`, `/login`, `/register`, `/forgot-password`.
 
-Protected workspace routes: `/dashboard`, `/products`, `/posts`, `/simulate`, `/reports/[id]`, `/history`, `/compare`, `/settings`. The client guard controls screen visibility; backend session and ownership checks enforce access to server data.
+Protected workspace routes: `/dashboard`, `/products`, `/posts`, `/market`, `/platforms`, `/simulate`, `/reports/[id]`, `/history`, `/compare`, `/settings`. The client guard controls screen visibility; backend session and ownership checks enforce access to server data.
 
 `src/app/` contains routes, `src/components/` contains the existing screens and shared UI, and `src/lib/` contains API/state/domain helpers. Styling remains in global CSS and CSS Modules with local Aeonik fonts. `demo-data.ts`, `workflow.ts`, `spread-simulation.ts` and `spread-playback.ts` support the remaining demo functionality.
 
@@ -183,19 +235,16 @@ The print document lives in `src/components/print-report.tsx` with separate prin
 | **H. M. Mehedi Hasan** | [@Mehedi26696](https://github.com/Mehedi26696) | Supplied persona, scoring, objection, fallback, recommendation and caption-revision contracts displayed by the UI |
 | **Abu Bakar** | [@abs-Futy7](https://github.com/abs-Futy7) | Supplied the B1–B4 job progress, retry, report history/detail/delete and comparison APIs integrated into the workflow |
 
-## Future frontend work
+## Further frontend work
 
-1. Expose more realistic, diverse and dynamic personas across age, behavior,
-   budget and preference contexts, including all named simulation modes.
-2. Build advanced analytics for buyer behavior, audience segmentation, trust,
-   purchase intention and richer report comparisons.
-3. Add product-image quality, visual-attractiveness and presentation analysis.
-4. Present competitor pricing, promotional-strategy and market-trend insights
-   with clear source and freshness information.
-5. Add platform-specific caption and content optimization for Facebook,
-   Instagram, TikTok and WhatsApp.
-6. Support the production deployment work with environment-aware builds,
-   automated browser tests, observability and reliable cloud delivery.
+Phase 2 now includes advanced analytics, photo analysis, sourced competitor
+insights, four-platform variants and automated browser checks, as described
+above. Remaining frontend work includes the full persona-mode browser and saved
+presets, profile editing/password recovery when backend support is available,
+and deployment-specific verification.
 
-See the [root Phase 1 README](../README.md) for the complete project status,
+For larger accounts, server-paginated history, bulk or screen-specific catalog
+reads and measured lazy imports for heavy report views are possible next steps.
+
+See the [project README](../README.md) for the complete project status,
 team ownership and shared roadmap.

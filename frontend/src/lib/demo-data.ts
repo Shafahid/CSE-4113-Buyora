@@ -61,6 +61,7 @@ export type Draft = {
   activeRunId?: string;
   runRequestId?: string;
   requestSignature?: string;
+  analysisSelection?: { productId: string; imageIds: number[]; marketIds: number[] };
   fresh?: boolean;
   personaAdaptation?: { requestId: string; signature: string; mode: "context" | "ai"; fresh: boolean; jobId?: string };
 };

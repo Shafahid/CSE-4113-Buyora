@@ -1,14 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { refreshSimulationProgress, useWorkspace } from "@/lib/store";
-import { ApiError, errorMessage } from "@/lib/api-client";
+import { ApiError, errorMessage, request } from "@/lib/api-client";
+import type { ApiSchemas } from "@/lib/api-schema";
 import { progressCounts } from "@/lib/report-insights";
-import { finishedRun } from "@/lib/simulation-api";
-import { Avatar, Badge, Notice } from "./ui";
+import { finishedRun, reportFromRun } from "@/lib/simulation-api";
+import { simulationPost } from "@/lib/simulation-network";
+import { Notice } from "./ui";
 import styles from "./simulation-progress.module.css";
+
+const SimulationNetwork = dynamic(() => import("./simulation-network").then((module) => module.SimulationNetwork), {
+  ssr: false,
+  loading: () => <p role="status">Opening your buyer network…</p>,
+});
 
 export const evaluationErrors: Record<string, string> = {
   retry_limit: "This perspective reached its retry limit. Start a fresh simulation if you want another assessment.",
@@ -33,14 +41,26 @@ const stageLabels: Record<string, string> = {
 };
 
 export function SimulationProgress({ id, onBack }: { id: string; onBack?: () => void }) {
-  const { runs } = useWorkspace();
+  const { runs, data } = useWorkspace();
   const run = runs.find((item) => item.id === id);
   const [error, setError] = useState("");
   const [clock, setClock] = useState(() => Date.now());
   const [pollKey, setPollKey] = useState(0);
   const [stopped, setStopped] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [setup, setSetup] = useState<{ runId: string; versionId: number; language: "en" | "bn" } | null>(null);
+  const simulationId = run?.simulation_id;
   const router = useRouter();
+  useEffect(() => {
+    if (!simulationId) return;
+    const controller = new AbortController();
+    // Existing setup endpoint identifies the immutable submitted post version.
+    // Loading its caption is independent of progress polling and never delays it.
+    request<ApiSchemas["SimulationResponse"]>(`/simulations/${simulationId}`, { signal: controller.signal })
+      .then((value) => { if (!controller.signal.aborted) setSetup({ runId: id, versionId: value.post_version_id, language: value.language }); })
+      .catch(() => { /* Buyer progress remains usable if post details are unavailable. */ });
+    return () => controller.abort();
+  }, [id, simulationId]);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -75,6 +95,17 @@ export function SimulationProgress({ id, onBack }: { id: string; onBack?: () => 
   const { processingPercent: progress, coveragePercent } = progressCounts({ total, completed, failed });
   const elapsed = run ? Math.max(0, Math.floor((clock - Date.parse(run.started_at ?? run.updated_at)) / 1000)) : 0;
   const processing = run?.evaluations.filter((item) => item.status === "running").length ?? 0;
+  const savedReport = run ? reportFromRun(run) : null;
+  const post = savedReport?.post ?? (setup?.runId === id ? simulationPost(setup.versionId,
+    data.draft.activeRunId === id ? [...data.posts, data.draft.post] : data.posts) : null);
+  const product = savedReport?.product ?? (post ? data.products.find((item) => item.id === post.productId) : undefined);
+  const headline = post?.headline;
+  const body = post?.body;
+  const platform = post?.platform;
+  const productName = product?.name ?? "";
+  const networkPost = useMemo(() => headline === undefined ? undefined : {
+    headline, body: body ?? "", platform: platform ?? "", productName,
+  }, [headline, body, platform, productName]);
   const summary = !run ? "Loading your saved simulation…" : run.status === "queued"
     ? "Your simulation is queued. Your buyers will start evaluating shortly."
     : `${completed} of ${total} perspectives completed${failed ? `, ${failed} need a retry` : ""}. ${processing} evaluating now.`;
@@ -97,22 +128,9 @@ export function SimulationProgress({ id, onBack }: { id: string; onBack?: () => 
       <p className={styles.update} aria-live="off">{lastUpdated ? `Last checked ${Math.max(0, Math.floor((clock - lastUpdated) / 1000))}s ago` : "Connecting to your saved run…"}</p>
       {error && <Notice tone="warning">Progress updates paused: {error} {stopped ? "Automatic updates stopped. Your saved results are kept." : "Reconnecting automatically; your saved results are kept."} <button className="text-link" onClick={() => setPollKey((key) => key + 1)}>Check again</button></Notice>}
       {run?.status === "queued" && elapsed > 15 && <Notice tone="warning">This is taking longer than usual. You can leave this page and resume from Simulation history. If the wait continues, contact your workspace owner.</Notice>}
-      <div className={styles.people}>
-        {run?.evaluations.map((item) => (
-          <article className={styles.person} key={item.id}>
-            <Avatar persona={item.profile} />
-            <div className={styles.identity}>
-              <div className={styles.name}><h2>{item.profile.name}</h2><Badge tone={item.status === "completed" ? "green" : item.status === "failed" ? "amber" : "blue"}>
-                {item.output?.evaluation_source === "fallback" ? "Rule-based fallback" : item.status === "running" ? "Evaluating" : item.status === "completed" ? "Completed" : item.status === "failed" ? "Needs retry" : "Queued"}
-              </Badge></div>
-              <p>{item.profile.role} · {item.profile.need}</p>
-              {item.status === "running" && <p className={styles.activity}><span className={styles.dot} />Reading your post and weighing this buyer’s concerns{item.attempts > 1 ? ` · attempt ${item.attempts}` : ""}…</p>}
-              {item.output && <blockquote>“{item.output.comment}”</blockquote>}
-              {item.status === "failed" && <p>{evaluationErrors[item.error_code ?? ""] ?? "This evaluation could not finish. Retry it from the report."}</p>}
-            </div>
-          </article>
-        ))}
-      </div>
+      {run && <SimulationNetwork key={id} evaluations={run.evaluations} errors={evaluationErrors}
+        language={setup?.runId === id ? setup.language : "en"}
+        post={networkPost} />}
       <div className={styles.footer}>
         <p>Each completed perspective is saved to your account. You can leave this page while processing continues. These are fictional buyer reactions, not actual customer feedback.</p>
         <div className="row">

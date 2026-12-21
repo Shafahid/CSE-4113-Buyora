@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { Product, money, uid, initialDraft } from "@/lib/demo-data";
 import { useDemo, updateDemo, saveProduct, duplicateProduct, archiveProduct, deleteProduct, uploadProductImage, removeProductImage, refreshProduct } from "@/lib/store";
 import { errorMessage } from "@/lib/api-client";
+import { api } from "@/lib/api";
+import { ImageInsights } from "./image-insights";
 import {
   Badge,
   EmptyState,
@@ -243,6 +245,7 @@ export function Products() {
               </div>
             ))}
           </dl>
+          <ImageInsights product={products.find((p) => p.id === viewing.id) ?? viewing} />
           <div className="modal-actions">
             <button
               className="button secondary"
@@ -304,6 +307,7 @@ export function ProductEditor({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [replaceId, setReplaceId] = useState<string | null>(null);
   const [removeIds, setRemoveIds] = useState<string[]>([]);
   const change = (key: keyof Product, value: string | number) =>
     setP((s) => ({ ...s, [key]: value }));
@@ -327,8 +331,10 @@ export function ProductEditor({
       detailsSaved = true;
       setP(saved);
       if (file) {
-        await uploadProductImage(saved.id, file);
+        if (replaceId) await api.replaceImage(saved.id, replaceId, file);
+        else await uploadProductImage(saved.id, file);
         setFile(null);
+        setReplaceId(null);
       }
       for (const imageId of removeIds) {
         await removeProductImage(saved.id, imageId);
@@ -355,7 +361,7 @@ export function ProductEditor({
               <div className="row tight" style={{ flexWrap: "wrap" }}>
                 {p.images?.filter((image) => !removeIds.includes(image.id)).map((image, index) => (
                   <button type="button" className="icon-button" key={image.id}
-                    aria-label={`Preview saved photo ${index + 1}`} onClick={() => change("image", image.url)}>
+                    aria-label={`Preview saved photo ${index + 1}`} aria-pressed={!file && p.image === image.url} onClick={() => { setFile(null); setReplaceId(null); change("image", image.url); }}>
                     <ProductArt product={{ ...p, image: image.url }} className="product-thumb" />
                   </button>
                 ))}
@@ -369,6 +375,7 @@ export function ProductEditor({
                 accept="image/png,image/jpeg,image/webp"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = "";
                   if (!file) return;
                   if (
                     !["image/png", "image/jpeg", "image/webp"].includes(
@@ -384,6 +391,7 @@ export function ProductEditor({
                   const reader = new FileReader();
                   reader.onload = () => {
                     setFile(file);
+                    setReplaceId(null);
                     change("image", String(reader.result));
                     setError("");
                   };
@@ -393,14 +401,27 @@ export function ProductEditor({
                 }}
               />
             </label>
+            {!file && p.images?.some((image) => image.url === p.image && !removeIds.includes(image.id)) && <label className="upload-button">
+              <Icon name="refresh" size={16} /> Replace selected photo
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
+                const replacement = e.target.files?.[0]; e.target.value = "";
+                const image = p.images?.find((item) => item.url === p.image);
+                if (!replacement || !image) return;
+                if (!["image/png", "image/jpeg", "image/webp"].includes(replacement.type) || replacement.size > 5 * 1024 * 1024) { setError("Choose a PNG, JPG, or WebP image up to 5 MB."); return; }
+                const reader = new FileReader();
+                reader.onload = () => { setFile(replacement); setReplaceId(image.id); change("image", String(reader.result)); setError(""); };
+                reader.onerror = () => setError("The image could not be read. Try another file.");
+                reader.readAsDataURL(replacement);
+              }} />
+            </label>}
             <small className="muted">PNG, JPG, WebP · up to 5 MB. Photos are saved after product details.</small>
-            {file && <p className="muted">Selected photo: {file.name}</p>}
+            {file && <p className="muted">{replaceId ? "Replacement" : "Selected photo"}: {file.name}</p>}
             {p.image && (
               <button
                 type="button"
                 className="text-link"
                 onClick={() => {
-                  if (file) { setFile(null); change("image", p.images?.find((image) => !removeIds.includes(image.id))?.url ?? ""); }
+                  if (file) { setFile(null); setReplaceId(null); change("image", p.images?.find((image) => !removeIds.includes(image.id))?.url ?? ""); }
                   else {
                     const image = p.images?.find((image) => image.url === p.image);
                     if (image) {

@@ -25,8 +25,9 @@ from app.services.trust_scoring import DIMENSIONS  # noqa: E402
 
 
 class MemoryStorage:
-    def __init__(self):
+    def __init__(self, base="https://storage.example/signed/"):
         self.objects = {}
+        self.base = base
 
     def upload(self, key, data, content_type):
         self.objects[key] = data
@@ -35,7 +36,7 @@ class MemoryStorage:
         self.objects.pop(key, None)
 
     def signed_url(self, key):
-        return "https://storage.example/signed/" + key
+        return self.base + key
 
 
 def main():
@@ -72,8 +73,14 @@ def main():
 
     failed_once = set()
 
-    async def fake_evaluation(_, inputs, profile):
+    async def fake_evaluation(_, inputs, profile, **_kwargs):
         await asyncio.sleep(6 if "--visual" in sys.argv else 0.05)
+        if (
+            "--phase2" in sys.argv
+            and inputs["product"]["name"] == "Partial fixture bag"
+            and profile["id"] == "cod"
+        ):
+            raise ModelFailure("configuration_changed")
         failure_key = (inputs["product_id"], profile["id"])
         if (
             "--partial" in sys.argv
@@ -118,7 +125,21 @@ def main():
 
     persona_jobs.generate_variants = fake_variants
     app = main_module.create_app(settings)
-    storage = MemoryStorage()
+    storage = MemoryStorage(
+        f"http://localhost:{sys.argv[1]}/fixture-images/"
+        if "--phase2" in sys.argv
+        else "https://storage.example/signed/"
+    )
+    if "--phase2" in sys.argv:
+        from fastapi import Response
+        from frontend_phase2_fakes import configure_phase2_fakes
+
+        configure_phase2_fakes(app)
+
+        @app.get("/fixture-images/{key:path}")
+        def fixture_image(key: str):
+            return Response(storage.objects.get(key, b""), media_type="image/png")
+
     app.dependency_overrides[products.get_storage] = lambda: storage
     products.get_storage = lambda _: storage
     uvicorn.run(app, host="127.0.0.1", port=int(sys.argv[1]), log_level="error")

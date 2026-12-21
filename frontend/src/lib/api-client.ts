@@ -1,12 +1,12 @@
 export class ApiError extends Error {
-  constructor(message: string, readonly status?: number, readonly fields: Record<string, string> = {}) {
+  constructor(message: string, readonly status?: number, readonly fields: Record<string, string> = {}, readonly retryAfter?: number) {
     super(message);
     this.name = "ApiError";
   }
 }
 export const unauthorizedEvent = "buyora:unauthorized";
 
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function requestResponse(path: string, options: RequestInit = {}): Promise<Response> {
   const baseUrl = (process.env.NEXT_PUBLIC_API_URL ||
     (typeof window === "undefined" ? "http://localhost:8000" :
       `${window.location.protocol}//${window.location.hostname}:8000`)).replace(/\/$/, "");
@@ -42,11 +42,20 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       404: "This item is no longer available.",
       409: "This change conflicts with the current saved data. Please reload and try again.",
       422: "Check the supplied details.",
+      429: "The request limit has been reached. Please wait before trying again.",
+      503: "This feature is temporarily unavailable. You can continue using your workspace.",
     };
+    const retry = response.headers.get("Retry-After");
+    const seconds = retry === null ? undefined : /^\d+$/.test(retry) ? Number(retry) : Math.max(0, Math.ceil((Date.parse(retry) - Date.now()) / 1000));
     throw new ApiError(typeof detail === "string" ? detail :
       Object.entries(fields).map(([field, message]) => `${field}: ${message}`).join("; ") ||
-      fallback[response.status] || "The request failed. Please try again.", response.status, fields);
+      fallback[response.status] || "The request failed. Please try again.", response.status, fields,
+      seconds !== undefined && Number.isFinite(seconds) ? seconds : undefined);
   }
+  return response;
+}
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await requestResponse(path, options);
   if (response.status === 204) return undefined as T;
   try { return await response.json() as T; }
   catch { throw new ApiError("The server returned an unreadable response.", response.status); }

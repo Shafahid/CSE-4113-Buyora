@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-15",
+  "branch": "feat/phase2-frontend",
+  "environment": "local isolated fixtures; no paid AI calls",
+  "frontend": {
+    "unit_tests_passed": 41,
+    "isolated_api_integration_tests_passed": 1,
+    "browser_tests_passed": 10,
+    "browser_projects": ["desktop Chromium", "Pixel 7 Chromium emulation"],
+    "browser_duration_reported": "3.4m",
+    "typescript": "passed",
+    "eslint": "passed",
+    "production_build": "passed"
+  },
+  "backend": {
+    "tests_passed": 307,
+    "tests_skipped": 4,
+    "skip_reason": "Disposable PostgreSQL checks are opt-in and were not rerun",
+    "ruff_lint": "passed",
+    "ruff_format": "passed",
+    "python_files_checked": 141
+  },
+  "simulation_entry_followup": {
+    "behavior": "All setup entry points start at Product & post and preserve draft contents; explicit saved-run URLs still resume",
+    "targeted_browser_tests_passed": 4,
+    "browser_suite_case_count": 12,
+    "typescript": "passed",
+    "eslint": "passed"
+  },
+  "landing_session_followup": {
+    "behavior": "Header and footer use the verified cookie session; reload, logout, tab return and connection recovery update the account links",
+    "targeted_browser_tests_passed": 4,
+    "browser_suite_case_count": 16,
+    "unit_tests_passed": 41,
+    "typescript": "passed",
+    "eslint": "passed"
+  },
+  "workspace_navigation_followup": {
+    "behavior": "Sign out is beside the header theme toggle; Settings session row and sidebar promotional card removed",
+    "targeted_browser_tests_passed": 4,
+    "browser_suite_case_count": 18,
+    "typescript": "passed",
+    "eslint": "passed"
+  },
+  "dashboard_latency_followup": {
+    "date": "2026-12-17",
+    "behavior": "Dashboard overview loads before photos/history; same-account cache retained; overlapping refreshes coalesce",
+    "unit_tests_passed": 44,
+    "isolated_api_integration_tests_passed": 1,
+    "existing_seller_and_account_browser_checks_passed": 4,
+    "held_request_browser_checks_passed": 2,
+    "browser_suite_case_count": 20,
+    "fixture_dashboard_visible_ms": { "desktop": 676, "mobile": 485 },
+    "measurement_limit": "Isolated local production build, with detail requests held open; live Supabase latency was not measured"
+  },
+  "pre_push_check": {
+    "date": "2026-12-21",
+    "frontend_unit_tests_passed": 47,
+    "isolated_api_integration_tests_passed": 1,
+    "backend_api_tests_passed": 10,
+    "backend_test_scope": "tests/test_api.py",
+    "browser_tests_passed": 26,
+    "browser_projects": ["desktop Chromium", "Pixel 7 Chromium emulation"],
+    "browser_runner_note": "All 26 cases reported pass. The Windows runner was interrupted while stopping its test servers.",
+    "eslint": "passed",
+    "typescript": "passed in the production build used by Playwright",
+    "production_build": "passed using the isolated fixture API URL"
+  },
+  "pending": ["reviewed PR merge", "remote CI", "shared staging smoke test", "whole-team release approval"]
+}

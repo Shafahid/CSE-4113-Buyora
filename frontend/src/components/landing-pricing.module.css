@@ -1,0 +1,229 @@
+.section {
+  width: min(1280px, calc(100% - 48px));
+  margin: 40px auto 64px;
+  padding: clamp(36px, 5vw, 68px) clamp(16px, 4vw, 56px);
+  border: 1px solid #302443;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 45%, #1a102c, #0b0614 80%);
+  color: #f7f3ff;
+  scroll-margin-top: 24px;
+}
+
+.section h2 {
+  margin: 0 0 52px;
+  text-align: center;
+  font-size: clamp(30px, 5vw, 52px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.plan {
+  --plan-top: #25263b;
+  --plan-line: #585a7e;
+  --plan-accent: #b9bcf5;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(3.5em, auto) auto 1fr;
+  align-items: start;
+  min-width: 0;
+  min-height: 370px;
+  padding: 26px clamp(14px, 1.65vw, 23px) 28px;
+  border: 1px solid var(--plan-line);
+  border-radius: 10px;
+  background: linear-gradient(168deg, var(--plan-top), #101014 94%);
+}
+
+.plan[data-plan="starter"] {
+  --plan-top: #39193e;
+  --plan-line: #7b418b;
+  --plan-accent: #ecb8ee;
+}
+
+.plan[data-plan="growth"] {
+  --plan-top: #292052;
+  --plan-line: #9e84e7;
+  --plan-accent: #d9cbff;
+  box-shadow: 0 0 30px #8260de24;
+}
+
+.plan[data-plan="business"] {
+  --plan-top: #173e48;
+  --plan-line: #457c89;
+  --plan-accent: #ade1ed;
+}
+
+.recommended {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 4px 13px;
+  border: 1px solid var(--plan-line);
+  border-radius: 999px;
+  background: #342759;
+  color: #f6efff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.planHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.planHeader h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.price {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.price strong {
+  font-family: inherit;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.price span {
+  margin-inline-start: 3px;
+  color: #dbd2e8;
+  font-size: 0.72rem;
+}
+
+.audience {
+  margin: 12px 0 16px;
+  color: #e2daed;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.allowance {
+  margin: 0;
+  padding: 9px 6px;
+  border: 1px solid var(--plan-line);
+  border-radius: 6px;
+  color: #fff;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.features {
+  display: grid;
+  gap: 11px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.features li {
+  display: grid;
+  grid-template-columns: 13px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 9px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.check {
+  width: 9px;
+  height: 5px;
+  margin: 0 0 3px 1px;
+  border: solid var(--plan-accent);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+
+:global(:root:not([data-theme="dark"])) .section {
+  border-color: #d8e1ec;
+  background: #f8fafc;
+  color: #172334;
+}
+
+:global(:root:not([data-theme="dark"])) .plan {
+  --plan-light: #f1f5f9;
+  --plan-line: #bac7d7;
+  --plan-accent: #46566e;
+  background: var(--plan-light);
+}
+
+:global(:root:not([data-theme="dark"])) .plan[data-plan="starter"] {
+  --plan-light: #fff1f5;
+  --plan-line: #dfadbf;
+  --plan-accent: #9e3e64;
+}
+
+:global(:root:not([data-theme="dark"])) .plan[data-plan="growth"] {
+  --plan-light: #e8f1fd;
+  --plan-line: #7197c8;
+  --plan-accent: #2b588e;
+  box-shadow: 0 0 30px #5184c21f;
+}
+
+:global(:root:not([data-theme="dark"])) .plan[data-plan="business"] {
+  --plan-light: #e8f6f3;
+  --plan-line: #a1c9bf;
+  --plan-accent: #24695c;
+}
+
+:global(:root:not([data-theme="dark"])) :is(.audience, .price span) {
+  color: #46566e;
+}
+
+:global(:root:not([data-theme="dark"])) .allowance {
+  color: inherit;
+}
+
+:global(:root:not([data-theme="dark"])) .recommended {
+  background: #d6e8ff;
+  color: #22446f;
+}
+
+@media (max-width: 1060px) {
+  .plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 27px 18px;
+  }
+
+  .plan {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .section {
+    width: calc(100% - 24px);
+    margin-block: 32px 48px;
+  }
+
+  .section h2 {
+    margin-bottom: 26px;
+  }
+
+  .plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan {
+    padding: 24px 18px;
+  }
+}

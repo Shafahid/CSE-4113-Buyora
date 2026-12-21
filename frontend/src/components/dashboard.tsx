@@ -200,12 +200,6 @@ export function Dashboard() {
           )}
         </section>
       </div>
-      <div className="workspace-demo-note">
-        <Icon name="info" size={17} />
-        <p>
-          Products and simulation results are saved to your account. Buyer reactions are fictional AI assessments and do not predict sales or reach.
-        </p>
-      </div>
     </>
   );
 }

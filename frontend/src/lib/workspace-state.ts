@@ -9,6 +9,7 @@ export type WorkspaceSnapshot = {
   error: string;
   status: "loading" | "ready" | "unauthenticated" | "error";
   runs: SimulationRun[];
+  catalogReady: boolean;
 };
 export const accountStorageKey = (id: number) => `buyora-account-v1:${id}`;
 const emptyWorkspace = (): DemoState => ({
@@ -20,7 +21,7 @@ const emptyWorkspace = (): DemoState => ({
 // Only unfinished demo simulations and their reports use browser storage.
 // Identity, products, posts and signed image URLs always come from the API.
 export function createWorkspaceState(storage: () => Pick<Storage, "getItem" | "setItem">) {
-  const serverSnapshot: WorkspaceSnapshot = { data: emptyWorkspace(), error: "", status: "loading", runs: [] };
+  const serverSnapshot: WorkspaceSnapshot = { data: emptyWorkspace(), error: "", status: "loading", runs: [], catalogReady: false };
   let snapshot = serverSnapshot;
   let accountId: number | null = null;
   let localError = "";
@@ -58,10 +59,26 @@ export function createWorkspaceState(storage: () => Pick<Storage, "getItem" | "s
       const local = readLocal();
       localError = local.error;
       remoteError = "";
-      publish({ ...local, runs: [], status: "loading", data: { ...local.data, signedIn: true, profile: { name: user.display_name, email: user.email } } });
+      publish({ ...local, runs: [], catalogReady: false, status: "loading", data: { ...local.data, signedIn: true, profile: { name: user.display_name, email: user.email } } });
+    },
+    identity(user: AuthUser) {
+      if (accountId !== user.id) throw new Error("Account identity changed");
+      publish({ ...snapshot, data: { ...snapshot.data, signedIn: true, profile: { name: user.display_name, email: user.email } } });
+    },
+    overview(products: Product[], runs: SimulationRun[]) {
+      const reports = runs.map(reportFromRun).filter((report) => report !== null);
+      const local = snapshot.data.reports.filter((report) => report.source !== "server");
+      const previous = new Map(snapshot.data.products.map((product) => [product.id, product]));
+      publish({ ...snapshot, status: "ready", runs, data: { ...snapshot.data,
+        products: products.map((product) => {
+          const saved = previous.get(product.id);
+          return saved ? { ...product, image: saved.image, images: saved.images } : product;
+        }),
+        reports: [...reports, ...local].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      } });
     },
     catalog(products: Product[], posts: Post[]) {
-      publish({ ...snapshot, status: "ready", data: { ...snapshot.data, products, posts } });
+      publish({ ...snapshot, status: "ready", catalogReady: true, data: { ...snapshot.data, products, posts } });
     },
     runs(runs: SimulationRun[]) {
       const reports = runs.map(reportFromRun).filter((r) => r !== null);
@@ -81,7 +98,7 @@ export function createWorkspaceState(storage: () => Pick<Storage, "getItem" | "s
       accountId = null;
       localError = "";
       remoteError = "";
-      publish({ data: emptyWorkspace(), error: "", status: "unauthenticated", runs: [] });
+      publish({ data: emptyWorkspace(), error: "", status: "unauthenticated", runs: [], catalogReady: false });
     },
     fail(error: string) { remoteError = error; publish({ ...snapshot, status: "error" }); },
     warn(error: string) { remoteError = error; publish(snapshot); },

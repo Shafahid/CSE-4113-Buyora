@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,7 +12,7 @@ import {
   personas as templates,
   uid,
 } from "@/lib/demo-data";
-import { updateDemo, useWorkspace, savePost, startSimulation } from "@/lib/store";
+import { updateDemo, useWorkspace, savePost, startSimulation, resetSimulationStep } from "@/lib/store";
 import { simulationApi, finishedRun } from "@/lib/simulation-api";
 import { errorMessage } from "@/lib/api-client";
 import { postError, simulationError } from "@/lib/workflow";
@@ -33,6 +33,8 @@ import {
 import { SimulationProgress } from "./simulation-progress";
 import { SimulationPreview } from "./simulation-preview";
 import { PersonaAdaptation } from "./persona-adaptation";
+import { AnalysisPicker } from "./analysis-picker";
+import { analysisIds, simulationMode } from "@/lib/analysis-selection";
 
 const steps = ["Product & post", "Your audience", "Buyer personas"];
 export function Simulation({ initialRunId }: { initialRunId?: string }) {
@@ -55,6 +57,9 @@ export function Simulation({ initialRunId }: { initialRunId?: string }) {
   const selectionFull = draft.personas.length >= maxPersonas;
   const router = useRouter();
   const toast = useToast();
+  useLayoutEffect(() => {
+    if (!initialRunId) resetSimulationStep();
+  }, [initialRunId]);
   useEffect(() => {
     let active = true;
     simulationApi.options().then((value) => { if (active) setOptions(value); })
@@ -106,7 +111,7 @@ export function Simulation({ initialRunId }: { initialRunId?: string }) {
     const snapshot = structuredClone(draft);
     try {
       snapshot.post = await savePost(snapshot.post);
-      const signature = JSON.stringify({ postVersion: snapshot.post.latestVersionId, audience: snapshot.audience, personas: snapshot.personas, language: snapshot.language, fresh: !!snapshot.fresh });
+      const signature = JSON.stringify({ postVersion: snapshot.post.latestVersionId, audience: snapshot.audience, personas: snapshot.personas, language: snapshot.language, fresh: !!snapshot.fresh, ...analysisIds(snapshot) });
       const requestId = snapshot.requestSignature === signature && snapshot.runRequestId
         ? snapshot.runRequestId : crypto.randomUUID();
       patch({ post: snapshot.post, requestSignature: signature, runRequestId: requestId });
@@ -114,6 +119,7 @@ export function Simulation({ initialRunId }: { initialRunId?: string }) {
         request_id: requestId, post_version_id: Number(snapshot.post.latestVersionId),
         audience: snapshot.audience, personas: snapshot.personas,
         language: snapshot.language, fresh: !!snapshot.fresh,
+        mode: simulationMode(snapshot.personas.length), ...analysisIds(snapshot),
       });
       patch({ activeRunId: run.id, runRequestId: undefined, requestSignature: undefined });
       if (run.cache_hit) toast("Saved simulation reused. No new model requests were made.");
@@ -122,7 +128,7 @@ export function Simulation({ initialRunId }: { initialRunId?: string }) {
     } catch (error) { setError(errorMessage(error)); }
     finally { submitting.current = false; setPreparing(false); }
   }
-  if (runId) return <SimulationProgress id={runId} onBack={() => { setRunId(""); router.replace("/simulate"); }} />;
+  if (runId) return <SimulationProgress id={runId} onBack={() => { resetSimulationStep(); setRunId(""); router.replace("/simulate"); }} />;
   return (
     <>
       <PageHeading
@@ -241,7 +247,7 @@ export function Simulation({ initialRunId }: { initialRunId?: string }) {
                     value={draft.post.platform}
                     onChange={(e) => postPatch({ platform: e.target.value })}
                   >
-                    {["Facebook", "Instagram", "Facebook Live", "WhatsApp"].map(
+                    {["Facebook", "Instagram", "TikTok", "Facebook Live", "WhatsApp"].map(
                       (p) => (
                         <option key={p}>{p}</option>
                       ),
@@ -403,6 +409,11 @@ export function Simulation({ initialRunId }: { initialRunId?: string }) {
           )}
           {draft.step === 2 && (
             <>
+              <Field label="Simulation size"><select value={simulationMode(draft.personas.length)} onChange={(e) => {
+                const count = ({ quick: 5, standard: 10, deep: 20, extended: 30 } as Record<string, number>)[e.target.value];
+                if (count) patch({ availablePersonas: choices, personas: choices.slice(0, count) });
+              }}><option value="custom">Custom ({draft.personas.length} personas)</option>{[{ id: "quick", count: 5 }, { id: "standard", count: 10 }, { id: "deep", count: 20 }, { id: "extended", count: 30 }].map((mode) => <option key={mode.id} value={mode.id} disabled={mode.count > maxPersonas || mode.count > choices.length}>{mode.id.charAt(0).toUpperCase() + mode.id.slice(1)} ({mode.count})</option>)}</select></Field>
+              {product && <AnalysisPicker key={product.id} product={product} draft={draft} onChange={(analysisSelection) => patch({ analysisSelection })} />}
               <div className="row spread persona-toolbar">
                 <span className="muted" role="status" aria-live="polite">
                   {draft.personas.length} selected · choose 2–{maxPersonas} personas
@@ -586,11 +597,6 @@ export function Simulation({ initialRunId }: { initialRunId?: string }) {
               <Icon name="shield" size={18} />
             </span>
             <h3>Your draft stays yours.</h3>
-            <p>
-              Products and saved post versions are stored in your account.
-              Simulation inputs, personas, and results are saved to your account.
-              You can reopen a report without calling the model again. No post is published.
-            </p>
             <Link href="/history" className="text-link">
               Explore saved reports <Icon name="arrow" size={15} />
             </Link>
