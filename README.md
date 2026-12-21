@@ -13,11 +13,15 @@ report before publishing or boosting a post.
 
 ---
 
-## Project status (Phase 1 + Phase 2 Stages 1–3)
+## Project status (Phase 1 + Phase 2 Stages 1–4)
 
-Phase 1 is complete, and **Phase 2 Stages 1, 2, and 3** are implemented and
-verified on the current development branch (with Stage 4 frontend UI integration
-next):
+Phase 1 and **Phase 2 Stages 1–4** are implemented in the development checkout.
+Shafayet's Stage 4 frontend is on `feat/phase2-frontend`. The handoff and
+verification record cover the local implementation. GitHub CI, PR review and
+merge, shared staging verification, and team release approval are pending.
+
+[Stage 4 handoff](docs/phase2/handoffs/04-shafayet-to-release.md) ·
+[Local verification](docs/phase2/verification/stage4-local-checks.json)
 
 | Area | Implemented |
 | --- | --- |
@@ -30,7 +34,8 @@ next):
 | Advanced analytics & PDF (Stage 3) | `GET /reports/{id}/analytics` (distributions, role & budget-sensitivity segments, trust/purchase-intent breakdowns, information gaps, immutable optional findings), `POST /reports/compare` with version/size notes, and `GET /reports/{id}/pdf` with Bangla TTF font support |
 | Operations & observability (Stage 3) | `GET /api/v1/health/live`, `/ready`, `/status`, structured JSON stdout logs, Prometheus `/metrics` + worker `:9101` metrics, Grafana dashboard, 8 Prometheus alert rules, and smoke-check tooling |
 | Deployment & CI/CD (Stage 3) | Dockerfiles, local/staging Compose (`--profile monitoring`), GitHub Actions CI (PostgreSQL 17 migrations + frontend/backend tests + Docker builds), GHCR staging deploy, approval-gated production release workflow, and single-project Vercel multi-service config (`vercel.json`) |
-| Frontend workspace | Phase 1 dashboard, products, posts, simulation progress, reports, history, comparison, settings, and generated Phase 2 TypeScript API types (`frontend/src/lib/api-schema.ts`); Stage 4 UI screens pending |
+| Frontend workspace (Stage 4) | Product photo analysis/history, competitor evidence and market insights, four-platform content variants, optional report attachments, 5/10/20/30-persona presets, a live 3D progress view, advanced analytics, server comparisons, authenticated PDF download, and desktop/mobile browser tests |
+| Landing page | Free, Starter, Growth, and Business pricing cards in BDT. The plans are presented for comparison without checkout or usage enforcement. |
 
 ---
 
@@ -94,7 +99,7 @@ CSE-4113-Buyora/
 │   │   └── services/          # AI adapters/queues, worker, trust scoring, analytics, PDF, observability
 │   ├── migrations/versions/   # Reviewed Alembic revisions 0001–0018
 │   ├── scripts/               # Contract/fixture exporters, setup checks, Stage 3 smoke verification
-│   ├── tests/                 # 310 backend tests (unit, API, contract, observability, Postgres 17 migrations)
+│   ├── tests/                 # 311 backend tests (unit, API, contract, observability, Postgres 17 migrations)
 │   ├── docs/                  # AI simulation, reports, and AB4 operations/recovery runbooks
 │   ├── Dockerfile             # Python 3.13 + uv + fonts-lohit-beng-bengali
 │   ├── main.py                # Standard ASGI entry point (uvicorn / Docker)
@@ -201,19 +206,21 @@ migration safety, and SHA image rollback steps.
 ## Verification
 
 ```powershell
-# Backend (310 tests: 306 standard + 4 opt-in PostgreSQL 17 migration/concurrency tests)
+# Backend (311 tests: 307 standard + 4 opt-in PostgreSQL 17 migration/concurrency tests)
 cd backend
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest -q
 
-# Frontend (37 unit tests + 1 live isolated FastAPI integration test)
+# Frontend (44 unit + 1 isolated API integration + 20 desktop/mobile browser tests)
 cd frontend
 npm test
 npm run test:integration
 npm run lint
 npx tsc --noEmit
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
 
 ---
@@ -233,7 +240,7 @@ npm run build
 
 - [Phase 2 sequential handover plan](docs/Buyora_Phase_2_Sequential_Handover_README.md)
 - [Phase 2 API contract](docs/phase2/API_CONTRACT.md) · [Data model](docs/phase2/DATA_MODEL.md) · [AI outputs](docs/phase2/AI_OUTPUTS.md) · [OpenAPI spec](docs/phase2/openapi.json)
-- Stage handoffs: [01 Shoma → Mehdi](docs/phase2/handoffs/01-shoma-to-mehdi.md) · [02 Mehdi → Abu Bakar](docs/phase2/handoffs/02-mehdi-to-abu-bakar.md) · [03 Abu Bakar → Shafayet](docs/phase2/handoffs/03-abu-bakar-to-shafayet.md)
+- Stage handoffs: [01 Shoma → Mehdi](docs/phase2/handoffs/01-shoma-to-mehdi.md) · [02 Mehdi → Abu Bakar](docs/phase2/handoffs/02-mehdi-to-abu-bakar.md) · [03 Abu Bakar → Shafayet](docs/phase2/handoffs/03-abu-bakar-to-shafayet.md) · [04 Shafayet → release](docs/phase2/handoffs/04-shafayet-to-release.md)
 - [AB4 operations, monitoring & recovery runbook](backend/docs/operations-ab4.md)
 - [Backend setup and APIs](backend/README.md) · [Frontend setup and integration](frontend/README.md)
 - [AI implementation and scoring rubric](backend/docs/ai-simulation.md) · [Simulation jobs and reports](backend/docs/simulation-reports.md)

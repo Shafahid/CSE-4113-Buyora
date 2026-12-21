@@ -13,7 +13,9 @@ import { ReactionMap } from "@/components/reaction-map";
 import { personas, products } from "@/lib/demo-data";
 import { Footer } from "@/components/footer";
 import { LandingReveals } from "@/components/landing-reveals";
+import { LandingPricing } from "@/components/landing-pricing";
 import { ScrollToTop } from "@/components/scroll-to-top";
+import { LandingSession, PublicAccountLink } from "@/components/landing-session";
 
 const heroBuyers = [
   { id: "cod", label: "COD buyer" },
@@ -28,19 +30,18 @@ const heroBuyers = [
 
 export default function Home() {
   return (
-    <LandingReveals>
+    <LandingSession><LandingReveals>
       <header className="landing-nav">
         <Brand />
         <nav aria-label="Main navigation">
           <a href="#how-it-works">How it works</a>
           <a href="#preview">Explore a report</a>
+          <a href="#pricing">Pricing</a>
           <Link href="/dashboard">Your workspace</Link>
         </nav>
         <div className="row">
           <ThemeToggle />
-          <Link className="landing-signin" href="/login">
-            Sign in
-          </Link>
+          <PublicAccountLink className="landing-signin landing-account" showIcon />
           <SimulationLink>
             Try a simulation <Icon name="arrow" size={16} />
           </SimulationLink>
@@ -275,6 +276,7 @@ export default function Home() {
             ))}
           </div>
         </section>
+        <LandingPricing />
         <section className="landing-cta container" data-landing-reveal>
           <span className="small-brand-mark" />
           <h2>
@@ -293,6 +295,6 @@ export default function Home() {
       </main>
       <Footer />
       <ScrollToTop />
-    </LandingReveals>
+    </LandingReveals></LandingSession>
   );
 }

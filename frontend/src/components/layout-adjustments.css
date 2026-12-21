@@ -14,10 +14,13 @@
   flex-shrink: 0;
 }
 .workspace-switch,
-.sidebar-note,
 .sidebar-bottom {
   flex-shrink: 0;
 }
+.topbar > .row:first-child { min-width: 0; }
+.topbar > .row:first-child > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar > .row:last-child { flex-shrink: 0; }
+.topbar .workspace-signout { gap: 6px; min-height: 36px; padding: 8px 12px; white-space: nowrap; }
 .workspace-switch strong,
 .profile-link strong {
   overflow-wrap: anywhere;

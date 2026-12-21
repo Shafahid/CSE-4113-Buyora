@@ -12,8 +12,8 @@ export function login(email: string, password: string) {
   const data: ApiSchemas["Credentials"] = { email, password };
   return request<AuthUser>("/auth/login", { method: "POST", ...jsonBody(data) });
 }
-export function currentUser() {
-  return request<AuthUser>("/me");
+export function currentUser(signal?: AbortSignal) {
+  return request<AuthUser>("/me", { signal });
 }
 export function logout() {
   return request<void>("/auth/logout", { method: "POST" });

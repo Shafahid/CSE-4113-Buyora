@@ -8,12 +8,13 @@ import { postToApi } from "@/lib/api-adapters";
 import { ApiError } from "@/lib/api-client";
 import { simulationApi } from "@/lib/simulation-api";
 import { Notice } from "./ui";
+import { analysisIds, simulationMode } from "@/lib/analysis-selection";
 
 export function SimulationPreview({ draft }: { draft: Draft }) {
   const [result, setResult] = useState<{ key: string; preview?: ApiSchemas["PreviewResponse"]; error?: boolean } | null>(null);
   const [retry, setRetry] = useState(0);
   const key = JSON.stringify({ product_id: Number(draft.productId), post_version_id: Number(draft.post.latestVersionId),
-    post: postToApi(draft.post), audience: draft.audience, language: draft.language, personas: draft.personas });
+    post: postToApi(draft.post), audience: draft.audience, language: draft.language, personas: draft.personas, mode: simulationMode(draft.personas.length), ...analysisIds(draft) });
   const eligible = !!draft.post.latestVersionId && draft.personas.length >= 2;
   useEffect(() => {
     if (!eligible) return;

@@ -14,8 +14,12 @@ const store = createWorkspaceState(() => localStorage);
 let epoch = 0;
 let loadingVersion = 0;
 let catalogRevision = 0;
-export function clearSession() { epoch++; loadingVersion++; store.clear(); }
-export function setSession(user: AuthUser) { epoch++; loadingVersion++; store.activate(user); }
+let workspaceRequest: { epoch: number; revision: number; promise: Promise<void> } | undefined;
+export function clearSession() { epoch++; loadingVersion++; workspaceRequest = undefined; store.clear(); }
+export function setSession(user: AuthUser) {
+  if (store.getAccountId() === user.id) { store.identity(user); return; }
+  epoch++; loadingVersion++; workspaceRequest = undefined; store.activate(user);
+}
 function accountGuard() {
   const started = epoch;
   if (store.getAccountId() === null) throw new ApiError("Please sign in again.", 401);
@@ -23,31 +27,50 @@ function accountGuard() {
     if (epoch !== started) throw new ApiError("Your session changed. Please reload before continuing.", 401);
   };
 }
-export async function loadWorkspace() {
+export function loadWorkspace(): Promise<void> {
+  if (workspaceRequest?.epoch === epoch && workspaceRequest.revision === catalogRevision) return workspaceRequest.promise;
+  const request = { epoch, revision: catalogRevision, promise: Promise.resolve() };
+  workspaceRequest = request;
+  request.promise = fetchWorkspace(request).finally(() => {
+    if (workspaceRequest === request) workspaceRequest = undefined;
+  });
+  return request.promise;
+}
+async function fetchWorkspace(request: { epoch: number }) {
   const version = ++loadingVersion;
   try {
     const user = await currentUser();
     if (version !== loadingVersion) return;
-    if (store.getAccountId() !== user.id || store.getSnapshot().status !== "ready") { epoch++; store.activate(user); }
+    if (store.getAccountId() !== user.id) { epoch++; store.activate(user); }
+    else store.identity(user);
+    request.epoch = epoch;
     const guard = accountGuard();
     const revision = catalogRevision;
-    const groups = await Promise.all([catalogApi.products("active"), catalogApi.products("archived")]);
-    const ids = groups.flat().map((product) => String(product.id));
-    const [products, postGroups, runs] = await Promise.all([
+    // Publish the dashboard's complete counts/reports before slower image signing
+    // and post histories. These reads do not depend on the product-list requests.
+    const [active, archived, runs] = await Promise.all([
+      catalogApi.products("active"), catalogApi.products("archived"), simulationApi.runs(),
+    ]);
+    if (version !== loadingVersion || revision !== catalogRevision) return;
+    guard();
+    const listed = [...active, ...archived];
+    store.overview(listed.map(productFromApi), runs);
+    const ids = listed.map((product) => String(product.id));
+    const [products, postGroups] = await Promise.all([
       Promise.all(ids.map(async (id) => productFromApi(await catalogApi.product(id)))),
       Promise.all(ids.map((id) => catalogApi.posts(id))),
-      simulationApi.runs(),
     ]);
     const posts = await Promise.all(postGroups.flat().map(async (post) => {
-      const [detail, versions] = await Promise.all([catalogApi.post(String(post.id)), catalogApi.versions(String(post.id))]);
-      return postFromApi(detail, versions);
+      const versions = await catalogApi.versions(String(post.id));
+      const latest = [...versions].sort((a, b) => b.version_number - a.version_number)[0];
+      if (!latest) throw new ApiError("Saved post content could not be loaded. Please refresh your workspace.");
+      return postFromApi({ id: post.id, product_id: post.product_id, created_at: latest.created_at, latest_version: latest }, versions);
     }));
     if (version !== loadingVersion) return;
     guard();
     if (revision !== catalogRevision) return;
     store.warn("");
     store.catalog(products, posts);
-    store.runs(runs);
   } catch (error) {
     if (version !== loadingVersion) return;
     if (error instanceof ApiError && error.status === 401) clearSession();
@@ -222,6 +245,11 @@ export function useDemo() {
 }
 export function updateDemo(update: (current: DemoState) => DemoState) {
   store.updateLocal(update);
+}
+export function resetSimulationStep() {
+  if (store.getSnapshot().data.draft.step !== 0) {
+    updateDemo((state) => ({ ...state, draft: { ...state.draft, step: 0 } }));
+  }
 }
 export function resetDemo() {
   updateDemo((state) => ({ ...state, reports: state.reports.filter((r) => r.source === "server"), draft: { ...structuredClone(initialDraft), productId: "", post: { ...structuredClone(initialDraft.post), id: "", productId: "" } } }));

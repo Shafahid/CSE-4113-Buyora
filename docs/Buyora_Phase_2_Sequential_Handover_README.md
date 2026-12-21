@@ -278,41 +278,48 @@ Points are **planning estimates**, not a measure of hours or actual completed wo
 **Rule:** Reuse the Phase 1 Next.js components and integrate the already-finished APIs; avoid redesigning the backend.  
 **Primary ownership:** `frontend/src/components/`, UI routes, typed API adapters, responsive layout, browser/E2E tests.
 
+**Implementation evidence (2026-12-15):** SF1–SF4 local implementation is verified on `feat/phase2-frontend`: 41 frontend unit tests, 1 isolated API integration test and 10 desktop/mobile browser tests passed; ESLint, TypeScript and production build passed. Backend Ruff passed; pytest: 307 passed, 4 opt-in PostgreSQL checks skipped. See [Shafayet's handoff, screenshots and demo](phase2/handoffs/04-shafayet-to-release.md). Remote CI, reviewed PR merge, shared staging verification and team release acceptance remain pending.
+
+The handoff also records the live 3D simulation progress view and public pricing
+section added after the initial Stage 4 checks. See the
+[local verification record](phase2/verification/stage4-local-checks.json) for
+results from subsequent checks.
+
 ### SF1. Image analysis frontend — **6 points**
 
-- [ ] Add image upload, preview, replace and remove to the existing product workflow.
-- [ ] Trigger image analysis from the approved API and show actual status/loading/failures.
-- [ ] Display clarity, framing, presentation, consistency and improvement suggestions.
-- [ ] Distinguish observed image findings from model interpretation.
-- [ ] Support no-image and unsupported-analysis states gracefully.
-- [ ] Test authenticated upload, retry, mobile view and keyboard access.
+- [x] Add image upload, preview, replace and remove to the existing product workflow.
+- [x] Trigger image analysis from the approved API and show actual status/loading/failures.
+- [x] Display clarity, framing, presentation, consistency and improvement suggestions.
+- [x] Distinguish observed image findings from model interpretation.
+- [x] Support no-image and unsupported-analysis states gracefully.
+- [x] Test authenticated upload, retry, mobile view and keyboard access.
 
 ### SF2. Competitor and multi-platform screens — **6 points**
 
-- [ ] Add competitor entry forms and market comparison cards/tables with source/date labels.
-- [ ] Show price/offer comparisons separately from AI explanations.
-- [ ] Handle missing/stale/uncomparable competitor records without misleading charts.
-- [ ] Add Facebook/Instagram/TikTok/WhatsApp selection and platform-specific suggestions.
-- [ ] Let sellers preview, copy, edit and save content variants without overwriting original posts.
-- [ ] Test each platform and its save/reload behavior.
+- [x] Add competitor entry forms and market comparison cards/tables with source/date labels.
+- [x] Show price/offer comparisons separately from AI explanations.
+- [x] Handle missing/stale/uncomparable competitor records without misleading charts.
+- [x] Add Facebook/Instagram/TikTok/WhatsApp selection and platform-specific suggestions.
+- [x] Let sellers preview, copy, edit and save content variants without overwriting original posts.
+- [x] Test each platform and its save/reload behavior.
 
 ### SF3. Advanced analytics, reports and export UI — **8 points**
 
-- [ ] Build score distribution charts, segmented persona analysis, trust and purchase-intent breakdowns.
-- [ ] Show recurring objections, missing information, evidence-backed advice and report-to-report comparisons.
-- [ ] Connect API-backed image insights, market comparisons and platform content sections to reports.
-- [ ] Display clear simulation disclaimers and source/method/version information.
-- [ ] Add authenticated PDF export/download and errors/empty states.
-- [ ] Keep the existing fictional spread graph clearly labeled and provide accessible tabular alternatives.
-- [ ] Verify score behavior for 5/10/20/30 persona simulations and partial failures.
-- [ ] Reuse existing report/history/dashboard components rather than rebuilding them.
+- [x] Build score distribution charts, segmented persona analysis, trust and purchase-intent breakdowns.
+- [x] Show recurring objections, missing information, evidence-backed advice and report-to-report comparisons.
+- [x] Connect API-backed image insights, market comparisons and platform content sections to reports.
+- [x] Display clear simulation disclaimers and source/method/version information.
+- [x] Add authenticated PDF export/download and errors/empty states.
+- [x] Keep the existing fictional spread graph clearly labeled and provide accessible tabular alternatives.
+- [x] Verify score behavior for 5/10/20/30 persona simulations and partial failures.
+- [x] Reuse existing report/history/dashboard components rather than rebuilding them.
 
 ### SF4. UX quality and final end-to-end tests — **5 points**
 
-- [ ] Finish responsive/mobile layouts, accessibility, keyboard behavior and Bangla text rendering.
-- [ ] Add loading/skeleton, auth-expiry, offline/network-error and retry states consistently.
-- [ ] Run end-to-end tests for login → product → image → post → persona simulation → market insights → advanced report → PDF.
-- [ ] Verify optional features failing does not break the core simulation or saved reports.
+- [x] Finish responsive/mobile layouts, accessibility, keyboard behavior and Bangla text rendering.
+- [x] Add loading/skeleton, auth-expiry, offline/network-error and retry states consistently.
+- [x] Run end-to-end tests for login → product → image → post → persona simulation → market insights → advanced report → PDF.
+- [x] Verify optional features failing does not break the core simulation or saved reports.
 - [ ] Merge all final frontend PRs, confirm CI passes and demonstrate the app on staging.
 
 **Stage 4 final handover → release gate**
@@ -320,8 +327,8 @@ Points are **planning estimates**, not a measure of hours or actual completed wo
 - [ ] All Shafayet PRs merged into `main`.
 - [ ] Working full-stack staging UI with all six features.
 - [ ] Browser/E2E tests passing in the automated pipeline.
-- [ ] Mobile/desktop screenshots, known limitations, and final demonstration script available.
-- [ ] No breaking changes to approved APIs.
+- [x] Mobile/desktop screenshots, known limitations, and final demonstration script available.
+- [x] No breaking changes to approved APIs.
 
 ---
 

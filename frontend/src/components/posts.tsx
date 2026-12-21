@@ -97,7 +97,7 @@ export function Posts() {
               <article className="panel post-card" key={p.id}>
                 <div className="row spread">
                   <Badge tone="blue">{p.platform}</Badge>
-                  <Badge>Version {p.versions.length + 1}</Badge>
+                  <Badge>Version {p.versionNumber ?? p.versions.length + 1}</Badge>
                 </div>
                 <h2>{p.headline}</h2>
                 <p>{p.body}</p>
@@ -114,6 +114,7 @@ export function Posts() {
                   </div>
                 </div>
                 <div className="row spread post-actions">
+                  <ButtonLink href={`/platforms?post=${encodeURIComponent(p.id)}`} secondary>Platform variants</ButtonLink>
                   <div className="row tight">
                     <button
                       className="icon-button"
@@ -286,7 +287,7 @@ function PostEditor({
               value={p.platform}
               onChange={(e) => patch({ platform: e.target.value })}
             >
-              {["Facebook", "Instagram", "Facebook Live", "WhatsApp"].map(
+              {["Facebook", "Instagram", "TikTok", "Facebook Live", "WhatsApp"].map(
                 (v) => (
                   <option key={v}>{v}</option>
                 ),

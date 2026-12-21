@@ -70,5 +70,17 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run build
+      - name: Install browser for frontend E2E tests
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop and mobile seller journeys with isolated fake AI
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-browser-results
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
       - name: Build frontend image
         run: docker build --build-arg NEXT_PUBLIC_API_URL=https://api.example.invalid -t buyora-frontend:ci .

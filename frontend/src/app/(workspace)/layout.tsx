@@ -1,4 +1,5 @@
 import { Workspace } from "@/components/workspace";
+import "@/components/features.css";
 export default function WorkspaceLayout({
   children,
 }: {

@@ -1,4 +1,5 @@
 "use client";
+import { analysisIds } from "@/lib/analysis-selection";
 import { useEffect, useRef, useState } from "react";
 import type { Draft, Product } from "@/lib/demo-data";
 import { ApiError, errorMessage } from "@/lib/api-client";
@@ -35,7 +36,7 @@ export function PersonaAdaptation({ draft, product, maxPersonas, onBusy }: { dra
           result = await requestPersonaAdaptation({
             request_id: pending!.requestId, post_version_id: Number(snapshot.post.latestVersionId),
             audience: snapshot.audience, language: snapshot.language, personas: snapshot.personas,
-            mode: pending!.mode, fresh: pending!.fresh,
+            mode: pending!.mode, fresh: pending!.fresh, ...analysisIds(snapshot),
           });
           if (cancelled) return;
         }

@@ -1,9 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
-import { download, resetDemo, updateDemo, useDemo, clearSession } from "@/lib/store";
-import { AuthError, logout } from "@/lib/auth-api";
-import { useRouter } from "next/navigation";
+import { download, resetDemo, updateDemo, useDemo } from "@/lib/store";
 import {
   Badge,
   Field,
@@ -17,8 +14,6 @@ import {
 
 export function Settings() {
   const state = useDemo();
-  const router = useRouter();
-  const [signingOut, setSigningOut] = useState(false);
   const toast = useToast();
   const [name, setName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
@@ -89,40 +84,6 @@ export function Settings() {
               <p>Your theme follows your device until you choose one.</p>
             </div>
             <ThemeToggle />
-          </div>
-          <div className="settings-row">
-            <div>
-              <h3>Session</h3>
-              <p>
-                {state.signedIn
-                  ? "You are signed in to your account."
-                  : "You are exploring without signing in."}
-              </p>
-            </div>
-            {state.signedIn ? (
-              <button
-                className="button secondary small-button"
-                disabled={signingOut}
-                onClick={async () => {
-                  setSigningOut(true);
-                  try {
-                    await logout();
-                    clearSession();
-                    router.replace("/login");
-                  } catch (err) {
-                    setError(err instanceof AuthError ? err.message : "Could not sign out.");
-                  } finally {
-                    setSigningOut(false);
-                  }
-                }}
-              >
-                Sign out
-              </button>
-            ) : (
-              <Link href="/login" className="button secondary small-button">
-                Sign in
-              </Link>
-            )}
           </div>
         </section>
         <section className="panel settings-panel">

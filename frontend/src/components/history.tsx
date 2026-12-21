@@ -6,6 +6,7 @@ import { download, updateDemo, useDemo, useWorkspace, removeSimulation } from "@
 import { finishedRun } from "@/lib/simulation-api";
 import { errorMessage } from "@/lib/api-client";
 import { comparisonSelection } from "@/lib/workflow";
+import { ServerCompare } from "./server-compare";
 import {
   Badge,
   ButtonLink,
@@ -253,6 +254,7 @@ export function Compare() {
   const state = useDemo();
   const [leftId, setLeft] = useState("");
   const [rightId, setRight] = useState("");
+  if (state.reports.some((report) => report.source === "server")) return <ServerCompare />;
   const { reports, left, right } = comparisonSelection(
     state.reports,
     leftId,

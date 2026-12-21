@@ -2,25 +2,47 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Brand, Icon, ThemeToggle } from "./ui";
-import { clearSession, loadWorkspace, useWorkspace } from "@/lib/store";
-import { unauthorizedEvent } from "@/lib/api-client";
+import { clearSession, loadWorkspace, resetSimulationStep, useWorkspace } from "@/lib/store";
+import { errorMessage, unauthorizedEvent } from "@/lib/api-client";
+import { logout } from "@/lib/auth-api";
 import { Footer } from "./footer";
 
 const navigation = [
   { href: "/dashboard", label: "Overview", icon: "grid" },
   { href: "/products", label: "Products", icon: "box" },
   { href: "/posts", label: "Promotional posts", icon: "file" },
+  { href: "/market", label: "Competitor insights", icon: "compare" },
+  { href: "/platforms", label: "Platform variants", icon: "copy" },
   { href: "/simulate", label: "Run simulation", icon: "spark" },
   { href: "/history", label: "Simulation history", icon: "history" },
   { href: "/compare", label: "Compare reports", icon: "compare" },
 ];
 export function Workspace({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { data: state, error, status } = useWorkspace();
+  const { data: state, error, status, catalogReady } = useWorkspace();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  const signOutPending = useRef(false);
+  async function signOut() {
+    if (signOutPending.current) return;
+    signOutPending.current = true;
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      await logout();
+      clearSession();
+      router.replace("/login");
+    } catch (error) {
+      setSignOutError(errorMessage(error));
+    } finally {
+      signOutPending.current = false;
+      setSigningOut(false);
+    }
+  }
   useEffect(() => {
     const expired = () => clearSession();
     const refresh = () => { if (document.visibilityState === "visible") void loadWorkspace(); };
@@ -81,6 +103,7 @@ export function Workspace({ children }: { children: ReactNode }) {
               key={n.href}
               href={n.href}
               onClick={() => setMenuOpen(false)}
+              onNavigate={() => { if (n.href === "/simulate") resetSimulationStep(); }}
               className={`nav-item ${pathname.startsWith(n.href) ? "active" : ""}`}
               aria-current={pathname.startsWith(n.href) ? "page" : undefined}
             >
@@ -92,20 +115,6 @@ export function Workspace({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <div className="sidebar-note">
-          <span className="small-icon">
-            <Icon name="spark" size={19} />
-          </span>
-          <h4>
-            A little clarity.
-            <br />
-            Before you publish.
-          </h4>
-          <p>Get to know your buyers before your next post goes live.</p>
-          <Link href="/simulate">
-            Start a simulation <Icon name="arrow" size={15} />
-          </Link>
-        </div>
         <div className="sidebar-bottom">
           <Link
             className={`nav-item ${pathname === "/settings" ? "active" : ""}`}
@@ -158,15 +167,16 @@ export function Workspace({ children }: { children: ReactNode }) {
           </div>
           <div className="row">
             <ThemeToggle />
-            <Link
-              className="icon-button"
-              href="/settings"
-              aria-label="Workspace settings"
-            >
-              <Icon name="settings" size={19} />
-            </Link>
+            <button type="button" className="button secondary small-button workspace-signout" disabled={signingOut} aria-busy={signingOut} onClick={() => void signOut()}>
+              <Icon name="logout" size={17} />
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
           </div>
         </header>
+        {signOutError && <div className="storage-warning" role="alert">
+          <span>Could not sign out: {signOutError}</span>
+          <button type="button" className="text-link" disabled={signingOut} onClick={() => void signOut()}>Try again</button>
+        </div>}
         {error && (
           <div className="storage-warning" role="alert">
             {error}
@@ -174,7 +184,10 @@ export function Workspace({ children }: { children: ReactNode }) {
           </div>
         )}
         <main className="workspace-content" id="main-content">
-          {children}
+          {!catalogReady && pathname !== "/dashboard" ? <section aria-live="polite">
+            <h1>{error ? "Your workspace details could not be loaded" : "Loading your products and posts…"}</h1>
+            {error ? <button className="button primary" onClick={() => void loadWorkspace()}>Try again</button> : <p role="status">Your saved details will appear here shortly.</p>}
+          </section> : children}
         </main>
         <Footer compact />
       </div>

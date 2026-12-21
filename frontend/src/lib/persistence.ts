@@ -1,4 +1,5 @@
 import type { DemoState } from "./demo-data";
+import { validAnalysisIds } from "./analysis-selection";
 
 type RecordValue = Record<string, unknown>;
 const object = (v: unknown): v is RecordValue =>
@@ -148,6 +149,7 @@ export function validWorkspace(v: unknown): v is DemoState {
     strings(v.profile, ["name", "email"]) &&
     typeof v.signedIn === "boolean" &&
     typeof v.draft.productId === "string" &&
+    (v.draft.analysisSelection === undefined || (object(v.draft.analysisSelection) && typeof v.draft.analysisSelection.productId === "string" && validAnalysisIds(v.draft.analysisSelection.imageIds, 10) && validAnalysisIds(v.draft.analysisSelection.marketIds, 5))) &&
     post(v.draft.post) &&
     audience(v.draft.audience) &&
     identifiedList(v.draft.personas, persona) &&

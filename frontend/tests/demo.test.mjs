@@ -1,21 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import ts from "typescript";
+import { createTypeScriptLoader } from "./load-typescript.mjs";
 
 // Use the project's installed compiler, with no runner or test dependencies.
-async function loadTypeScript(path) {
-  const source = await readFile(new URL(path, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
-    },
-  });
-  return import(
-    `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`
-  );
-}
+const loadTypeScript = createTypeScriptLoader();
 const data = await loadTypeScript("../src/lib/demo-data.ts");
 const { validWorkspace } = await loadTypeScript("../src/lib/persistence.ts");
 const spreadModel = await loadTypeScript("../src/lib/spread-simulation.ts");
