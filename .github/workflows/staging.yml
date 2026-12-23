@@ -44,12 +44,29 @@ jobs:
 
   deploy:
     needs: publish
-    if: ${{ vars.STAGING_DEPLOY_ENABLED == 'true' }}
+    if: >-
+      ${{ vars.STAGING_DEPLOY_ENABLED == 'true'
+      && vars.STAGING_HOST != ''
+      && vars.STAGING_USER != ''
+      && vars.STAGING_PATH != '' }}
     runs-on: ubuntu-latest
     environment: staging
     steps:
+      - name: Check staging SSH credentials
+        id: check
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+        run: |
+          if [ -n "$SSH_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::STAGING_SSH_KEY is not configured; skipping SSH staging deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == 'true'
       - name: Copy Compose deployment file
+        if: steps.check.outputs.ready == 'true'
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ vars.STAGING_HOST }}
@@ -58,6 +75,7 @@ jobs:
           source: compose.staging.yaml,ops/prometheus,ops/grafana
           target: ${{ vars.STAGING_PATH }}
       - name: Pull, migrate, and restart staging
+        if: steps.check.outputs.ready == 'true'
         uses: appleboy/ssh-action@v1.2.0
         env:
           GHCR_TOKEN: ${{ secrets.STAGING_GHCR_TOKEN }}
